@@ -153,7 +153,12 @@ const css = `
     font: 400 13px/1.7 system-ui, sans-serif; color: #a89878;
     background: rgba(11, 9, 6, .93); border: 1px solid #8f6a1f; border-radius: 12px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
-  .intro b { color: #e2ab2f; font-weight: 600; }
+  .intro ul { margin: 10px 0 0; padding: 0; list-style: none; text-align: left; }
+  .intro li { margin: 4px 0; }
+  .intro kbd { display: inline-block; min-width: 1.5em; padding: 1px 5px; text-align: center;
+    font: 600 11px/1.4 system-ui, sans-serif; color: #e2ab2f; background: #241708;
+    border: 1px solid #8f6a1f; border-radius: 4px; }
+  .intro .note { margin: 10px 0 0; font-size: 12px; color: #8f7f60; }
   .intro .playbtn { display: block; margin: 12px auto 0; padding: 7px 30px; cursor: pointer;
     font: 700 15px Georgia, serif; letter-spacing: .5px; color: #241708;
     background: linear-gradient(#e8bd5e, #c1913a 55%, #8f6a1f); border: 1px solid #6e4f14; border-radius: 8px; }

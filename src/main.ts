@@ -45,9 +45,15 @@ const ui = buildOrgan(app, {
   intro.setAttribute('aria-label', 'How to play');
   const introText = document.createElement('div');
   introText.innerHTML =
-    '<b>0</b> pedals · <b>1</b>–<b>3</b> manuals · <b>4</b> stops &nbsp;—&nbsp; <b>A–Z</b> play the ' +
-    'selected keyboard · <b>Space</b> applause · <b>↑</b>/<b>↓</b> or the treadles blower &nbsp;—&nbsp; mouse, touch and ' +
-    'keyboard all play and pull stops.';
+    '<ul>' +
+    '<li>Press <kbd>0</kbd> for the pedal board</li>' +
+    '<li>Press <kbd>1</kbd>, <kbd>2</kbd> or <kbd>3</kbd> for manuals I–III</li>' +
+    '<li>Press <kbd>4</kbd> for the stop picker</li>' +
+    '<li>Then <kbd>A</kbd>–<kbd>Z</kbd> play the selected keyboard</li>' +
+    '<li><kbd>Space</kbd> makes the audience applaud</li>' +
+    '<li><kbd>↑</kbd> <kbd>↓</kbd> or the treadles move the blower</li>' +
+    '</ul>' +
+    '<p class="note">Mouse and touch play anywhere — press any key, pull any stop.</p>';
   const playBtn = document.createElement('button');
   playBtn.type = 'button';
   playBtn.className = 'playbtn';
