@@ -898,12 +898,17 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     el('title', {}, 'The music desk — Jingle Bells, chorus, with the letter under each note'),
   );
   // The paper, tilted back on the shelf as a music desk tilts. The sheet is a flat image
-  // lying on the page, 26 cm across and as long as the paper slants, placed on its plane
-  // by one affine matrix: a leaf element with one bbox, nothing to explode.
+  // lying on the page, 29.9 cm across and as long as the paper slants — a fifth bigger
+  // than the shelf's own spare width, so it reads from across the room — placed on its
+  // plane by one affine matrix: a leaf element with one bbox, nothing to explode.
   desk.append(el('image', {
-    href: 'sheet.png', width: 26, height: Math.hypot(22.0 - 17.7, 10.1 - 8.5),
+    href: 'sheet.png', width: 26 * 1.15, height: Math.hypot((22.0 - 17.7) * 1.15, (10.1 - 8.5) * 1.15),
     preserveAspectRatio: 'none',
-    transform: panelMatrix([-13, 22.0, -10.1], [1, 0, 0], [0, 17.7 - 22.0, -8.5 + 10.1]),
+    transform: panelMatrix(
+      [-13 * 1.15, 17.7 + (22.0 - 17.7) * 1.15, -8.5 - (10.1 - 8.5) * 1.15],
+      [1, 0, 0],
+      [0, (17.7 - 22.0) * 1.15, (-8.5 + 10.1) * 1.15],
+    ),
   }));
   // The lamp: a brass post and arm at the shelf's right end, a shade leaning over the
   // page, and a warm glow lying on the paper.

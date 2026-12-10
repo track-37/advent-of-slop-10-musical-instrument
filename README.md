@@ -78,8 +78,9 @@ stone-room convolution reverb, behind a wind valve and a safety limiter.
 Nothing external. Every sound is computed in the browser at runtime; the page loads no
 external data, pictures or audio. `public/preview.png` is a screenshot of the page itself,
 and `public/sheet.png` — the chorus sheet on the music desk — is drawn by
-`tools/make-sheet.py` (Pillow) from the note tables in its own header; regenerate it with
-`python3 tools/make-sheet.py`.
+`tools/make-sheet.py` (Pillow) from the note tables in its own header, with its treble
+clef taken from the Noto Music font installed on the machine that generates it; regenerate
+it with `python3 tools/make-sheet.py`.
 
 ## How it was made
 
