@@ -17,10 +17,12 @@ Play it: <https://track-37.github.io/advent-of-slop-10-musical-instrument/>
 - Each manual commands its own division: I the Great, II the Swell, III the Choir, and the
   pedals the Pedal — a key sounds only the stops drawn in that division, as on a real
   console, so the same key on two manuals is two different rooms.
-- `Space` is the cymbal; `↑` / `↓` move the blower — wind sets the volume (three times as
-  loud at full wind as at half), the brightness, and below a whisper of wind the organ
-  cannot speak at all. The organ opens at half wind.
-- The mouse and touch play anywhere: press any key, click any knob, plate or the CYMBEL
+- `Space` is the audience's applause — a synthesized crowd that builds, holds and falls
+  away, whoop included; the brass APPLAUSE button on the knee panel joins in. `↑` / `↓`
+  move the blower — wind sets the volume (three times as loud at full wind as at half),
+  the brightness, and below a whisper of wind the organ cannot speak at all. The organ
+  opens at half wind. The applause ignores the blower; the audience did not bring it.
+- The mouse and touch play anywhere: press any key, click any knob, plate or the APPLAUSE
   button, whatever mode is showing.
 - Any window works: the console's bounding box is the viewBox, so on a landscape page the
   jambs reach the page edges, on a portrait phone the whole console fits inside, and at
@@ -51,9 +53,10 @@ rank costs a single oscillator. Pipes speak in 5–50 ms with no decay while hel
 away in a tenth of a second; flue pipes begin with a short heterochromatic chiff of filtered
 noise, reeds with a half-step pip and a tanh saturation whose lowpass follows the wind. The
 celeste is two ranks a few cents apart and the cornet five ranks under one key; the bells
-are inharmonic partials as separate sines with their own decays; the cymbal is noise
-through a filter sweep. Everything sits in a generated stone-room convolution reverb,
-behind a wind valve and a safety limiter.
+are inharmonic partials as separate sines with their own decays; the applause is ninety-
+odd noise bursts through wandering bandpass filters, scheduled on a build-hold-decay
+envelope with the occasional whoop. Everything sits in a generated stone-room convolution
+reverb, behind a wind valve and a safety limiter.
 
 ## Sources
 
@@ -68,8 +71,8 @@ pictures or audio, and `public/preview.png` is a screenshot of the page itself.
   23,852,413 read from cache. (Counted from the session log; the numbers kept moving while
   this page was being rewritten.)
 - Research first: Pykett's trendline analysis of pipe spectra and Stratman's *Synthesizing
-  Organ Sounds* for the stop profiles, chiff and reed attack; the usual noise-plus-filter
-  recipes for the cymbal.
+  Organ Sounds* for the stop profiles, chiff and reed attack; noise-through-formant
+  recipes for the applause.
 
 ```sh
 pnpm install

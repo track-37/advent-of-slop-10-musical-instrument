@@ -68,7 +68,7 @@ export class OrganEngine {
   private noteBus: GainNode | null = null;
   private reedIn: BiquadFilterNode | null = null;
   private shaper: WaveShaperNode | null = null;
-  private cymBus: GainNode | null = null;
+  private cymBus: GainNode | null = null; // kept as the effects bus: applause dry+wet, past the wind valve
   private windGain: GainNode | null = null;
   private bedGain: GainNode | null = null;
   private brightness: BiquadFilterNode | null = null;
@@ -160,7 +160,7 @@ export class OrganEngine {
     conv.connect(wetNote);
     conv.connect(wetCym);
     wetNote.connect(windGain);
-    wetCym.connect(trem); // the cymbal ignores the blower; it is just for fun
+    wetCym.connect(trem); // the applause ignores the blower; the audience did not bring it
 
     // The keyboards' bus: dry plus reverb, into the wind.
     this.noteBus = ctx.createGain();
@@ -182,7 +182,7 @@ export class OrganEngine {
     this.shaper.oversample = '2x';
     this.shaper.connect(this.reedIn);
 
-    // Cymbal bus: dry and wet, but past the wind valve.
+    // Effects bus (applause): dry and wet, but past the wind valve.
     this.cymBus = ctx.createGain();
     const dryCym = ctx.createGain();
     dryCym.gain.value = 0.8;
@@ -463,35 +463,92 @@ export class OrganEngine {
     osc.stop(t + 0.02);
   }
 
-  // A crash: highpassed noise for the sizzle, plus a lowpass whose cutoff sweeps up over
-  // the first two tenths — the "bwoosh" as energy climbs from the low modes to the top.
-  cymbal(): void {
+  // Applause: the audience, not an instrument. Each clap is a short noise burst through a
+  // hand-slap bandpass, scheduled at a density that builds, holds and falls away like a
+  // real one; a voice or two in the crowd occasionally adds a whoop. It runs past the wind
+  // valve — the audience does not need the blower.
+  applause(): void {
+    if (this.ctx === null || this.noise === null) return;
+    const t0 = this.ctx.currentTime;
+    const dur = 4.2;
+    const claps = 96;
+    for (let i = 0; i < claps; i += 1) {
+      const u = (i + Math.random() * 0.9) / claps;
+      const at = t0 + 0.12 + u * (dur - 0.7) + (Math.random() - 0.5) * 0.04;
+      const env = this.applauseEnv(at - t0);
+      if (env <= 0.02) continue;
+      this.clap(at, env * (0.45 + Math.random() * 0.55));
+    }
+    // One or two single voices in the crowd, never a chorus of them.
+    for (let k = 0; k < 2; k += 1) {
+      if (Math.random() < 0.5) this.whoop(t0 + 0.6 + Math.random() * (dur - 1.6));
+    }
+  }
+
+  // The shape of an applause: a quick build, a long imperfect hold, a patient fall.
+  private applauseEnv(x: number): number {
+    if (x < 0) return 0;
+    const attack = 0.18;
+    const hold = 2.2;
+    const decay = 1.9;
+    if (x < attack) return x / attack;
+    if (x < attack + hold) return 1 - 0.15 * Math.sin(x * 7.3);
+    const d = (x - attack - hold) / decay;
+    return d >= 1 ? 0 : Math.pow(1 - d, 1.6);
+  }
+
+  private clap(t: number, level: number): void {
     if (this.ctx === null || this.noise === null) return;
     const ctx = this.ctx;
-    const t = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
-    src.loop = true;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 4800;
-    hp.Q.value = 0.6;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    // Every pair of hands is a little different: the slap band wanders.
+    bp.frequency.value = 1200 + Math.random() * 2600;
+    bp.Q.value = 0.8 + Math.random() * 1.2;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.Q.value = 0.8;
-    lp.frequency.setValueAtTime(700, t);
-    lp.frequency.exponentialRampToValueAtTime(9500, t + 0.18);
+    lp.frequency.value = 6000 + Math.random() * 3000;
+    const g = ctx.createGain();
+    const peak = 0.16 * level;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(1e-4, t + 0.05 + Math.random() * 0.05);
+    src.connect(bp);
+    bp.connect(lp);
+    lp.connect(g);
+    g.connect(this.cymBus as GainNode);
+    src.start(t, Math.random() * 1.8, 0.12);
+  }
+
+  // A single voice in the crowd: noise through two formant bands with a rising contour,
+  // kept low so it reads as one person, not a section.
+  private whoop(t: number): void {
+    if (this.ctx === null || this.noise === null) return;
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const f1 = ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.frequency.setValueAtTime(600, t);
+    f1.frequency.linearRampToValueAtTime(900, t + 0.18);
+    f1.frequency.linearRampToValueAtTime(700, t + 0.42);
+    f1.Q.value = 4;
+    const f2 = ctx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.frequency.value = 1250;
+    f2.Q.value = 5;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.5, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(1e-3, t + 2.8);
-    g.gain.linearRampToValueAtTime(0, t + 3);
-    src.connect(hp);
-    src.connect(lp);
-    lp.connect(g);
-    hp.connect(g);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.05);
+    g.gain.setValueAtTime(0.05, t + 0.25);
+    g.gain.exponentialRampToValueAtTime(1e-4, t + 0.45);
+    src.connect(f1);
+    src.connect(f2);
+    f1.connect(g);
+    f2.connect(g);
     g.connect(this.cymBus as GainNode);
-    src.start(t);
-    src.stop(t + 3.1);
+    src.start(t, Math.random() * 1.5, 0.5);
   }
 }

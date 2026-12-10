@@ -21,7 +21,7 @@ export interface OrganHandlers {
   onNoteUp(board: Board, midi: number): void;
   onStopToggle(id: string): void;
   onMode(mode: number): void;
-  onCymbal(): void;
+  onApplause(): void;
 }
 
 export interface OrganUI {
@@ -30,7 +30,7 @@ export interface OrganUI {
   setStop(id: string, drawn: boolean): void;
   setWind(w: number): void;
   setSoundingPcs(pcs: Set<number>): void;
-  pulseCymbal(): void;
+  pulseApplause(): void;
 }
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -136,8 +136,8 @@ const css = `
   .plate.active { filter: drop-shadow(0 0 5px rgba(226, 171, 47, .45)); }
   .plate.active rect { fill: url(#brass); }
   .plate.active text { fill: #241708; }
-  .cymbalbtn { cursor: pointer; }
-  .cymbalbtn.hit { animation: cympulse .18s ease-out; transform-box: fill-box; transform-origin: center; }
+  .applausebtn { cursor: pointer; }
+  .applausebtn.hit { animation: cympulse .18s ease-out; transform-box: fill-box; transform-origin: center; }
   @keyframes cympulse { 0% { transform: scale(.9); } 100% { transform: scale(1); } }
   .pipe { transition: filter .09s; }
   .pipe.sounding { filter: brightness(1.6) drop-shadow(0 0 6px rgba(226, 171, 47, .8)); }
@@ -634,7 +634,7 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
   world.append(boards.m1.group, boards.m2.group, boards.m3.group);
 
   // The knee panel: the case front between the lowest manual and the pedals, carrying the
-  // mode rail, the wind gauge and the cymbal button.
+  // mode rail, the wind gauge and the applause button.
   world.append(
     el('polygon', {
       points: pts(proj(-44, -6, 10), proj(44, -6, 10), proj(44, -16, 10), proj(-44, -16, 10)),
@@ -682,7 +682,7 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
   }
   world.append(...plates);
 
-  // Wind gauge on the right of the knee panel, cymbal button and tremulant lamp on the left.
+  // Wind gauge on the right of the knee panel, applause button and tremulant lamp on the left.
   const gA = proj(32, -11, 12);
   const needle = el('line', { id: 'needle', x1: gA[0], y1: gA[1] + 5, x2: gA[0], y2: gA[1] - 17, stroke: '#e2ab2f', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
   needle.style.transformBox = 'view-box';
@@ -707,16 +707,16 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
   );
 
   const cA = proj(-32, -11, 12);
-  const cymbalBtn = el('g', { class: 'cymbalbtn' },
-    el('circle', { cx: cA[0], cy: cA[1], r: 16, fill: 'url(#brass)', stroke: '#6e4f14', 'stroke-width': 2 }),
-    el('circle', { cx: cA[0], cy: cA[1], r: 11, fill: 'none', stroke: 'rgba(255,255,255,.25)' }),
-    el('text', { x: cA[0], y: cA[1] + 2.5, 'text-anchor': 'middle', 'font-size': 6.5, fill: '#2a1c08', 'font-family': 'Georgia, serif' }, 'CYMBEL'),
-    el('title', {}, 'Cymbal — Space, or click'),
+  const applauseBtn = el('g', { class: 'applausebtn' },
+    el('circle', { cx: cA[0], cy: cA[1], r: 17, fill: 'url(#brass)', stroke: '#6e4f14', 'stroke-width': 2 }),
+    el('circle', { cx: cA[0], cy: cA[1], r: 12, fill: 'none', stroke: 'rgba(255,255,255,.25)' }),
+    el('text', { x: cA[0], y: cA[1] + 2, 'text-anchor': 'middle', 'font-size': 5.6, fill: '#2a1c08', 'font-family': 'Georgia, serif', 'letter-spacing': 0.3 }, 'APPLAUSE'),
+    el('title', {}, 'Applause — Space, or click'),
   );
-  cymbalBtn.addEventListener('click', () => handlers.onCymbal());
+  applauseBtn.addEventListener('click', () => handlers.onApplause());
   const tremLamp = el('circle', { id: 'tremLamp', cx: cA[0], cy: cA[1] - 26, r: 4, fill: '#3a2a12', stroke: '#6e4f14' });
   world.append(
-    cymbalBtn,
+    applauseBtn,
     el('text', { x: cA[0], y: cA[1] + 28, 'text-anchor': 'middle', 'font-size': 7, fill: '#c9b98f', 'font-family': 'Georgia, serif', 'letter-spacing': 1 }, 'SPACE'),
     tremLamp,
     el('text', { x: cA[0], y: cA[1] - 34, 'text-anchor': 'middle', 'font-size': 6, fill: '#c9b98f', 'font-family': 'Georgia, serif', 'letter-spacing': 1 }, 'TREM.'),
@@ -803,12 +803,12 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
       }
       sounding = pcs;
     },
-    pulseCymbal(): void {
-      cymbalBtn.classList.remove('hit');
+    pulseApplause(): void {
+      applauseBtn.classList.remove('hit');
       // Force a reflow so the animation can play again on the next hit.
-      void cymbalBtn.getBoundingClientRect();
-      cymbalBtn.classList.add('hit');
-      window.setTimeout(() => cymbalBtn.classList.remove('hit'), 200);
+      void applauseBtn.getBoundingClientRect();
+      applauseBtn.classList.add('hit');
+      window.setTimeout(() => applauseBtn.classList.remove('hit'), 200);
     },
   };
 }

@@ -1,6 +1,6 @@
 // The page starts here: the organ is built, the keyboard is wired to it, and the bellows
 // never stops breathing. Controls — 0 pedals, 1–3 manuals, 4 stops; a–z play; Space is
-// the cymbal; ↑/↓ move the blower. The mouse may play and pull stops anywhere.
+// the applause; ↑/↓ move the blower. The mouse may play and pull stops anywhere.
 
 import { OrganEngine } from './audio';
 import { buildOrgan } from './ui';
@@ -29,7 +29,7 @@ const ui = buildOrgan(app, {
   onNoteUp: (board, midi) => stopNote(board, midi),
   onStopToggle: (id) => toggleStop(id),
   onMode: (m) => setMode(m),
-  onCymbal: () => hitCymbal(),
+  onApplause: () => hitApplause(),
 });
 
 const hint = document.createElement('div');
@@ -40,7 +40,7 @@ const help = document.createElement('div');
 help.className = 'help';
 help.innerHTML =
   '<b>0</b> pedals · <b>1</b>–<b>3</b> manuals · <b>4</b> stops &nbsp;—&nbsp; <b>A–Z</b> play the ' +
-  'selected keyboard · <b>Space</b> cymbel · <b>↑</b>/<b>↓</b> blower &nbsp;—&nbsp; mouse, touch and ' +
+  'selected keyboard · <b>Space</b> applause · <b>↑</b>/<b>↓</b> blower &nbsp;—&nbsp; mouse, touch and ' +
   'keyboard all play and pull stops.';
 
 const foot = document.createElement('div');
@@ -103,10 +103,10 @@ function toggleStop(id: string): void {
   ui.setStop(id, engine.toggleStop(id));
 }
 
-function hitCymbal(): void {
+function hitApplause(): void {
   wake();
-  engine.cymbal();
-  ui.pulseCymbal();
+  engine.applause();
+  ui.pulseApplause();
 }
 
 function boardForMode(m: number): Board {
@@ -122,7 +122,7 @@ window.addEventListener('keydown', (e: KeyboardEvent) => {
   }
   if (e.key === ' ') {
     e.preventDefault();
-    if (!e.repeat) hitCymbal();
+    if (!e.repeat) hitApplause();
     return;
   }
   if (e.key === 'ArrowUp') {
