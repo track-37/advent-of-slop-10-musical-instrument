@@ -488,9 +488,12 @@ function buildJamb(
   const along = (col: 0 | 1): number => (col === 0 ? 9 : 21);
   const quad = (a: Pt3, b: Pt3, c: Pt3, d: Pt3, fill: string): SVGPolygonElement =>
     el('polygon', { points: pts(proj(...a), proj(...b), proj(...c), proj(...d)), fill, filter: 'url(#woodOak)', stroke: 'rgba(0,0,0,.35)', 'stroke-width': 0.4 });
+  // The panel reaches 1.2 below the lowest knob of the grid: a nameplate hangs 4.1 below its
+  // knob and the lowest knob sits at 3.3, so without this the bottom plate would hang off the
+  // case edge. The inner border keeps its 1.5 inset from the new bottom too.
   group.append(
-    quad(at(0, 0), at(34, 0), at(34, 26), at(0, 26), '#57381a'),
-    quad(at(1.5, 1.5), at(32.5, 1.5), at(32.5, 24.5), at(1.5, 24.5), '#00000000'),
+    quad(at(0, -1.2), at(34, -1.2), at(34, 26), at(0, 26), '#57381a'),
+    quad(at(1.5, 0.3), at(32.5, 0.3), at(32.5, 24.5), at(1.5, 24.5), '#00000000'),
   );
   const pegs = new Map<string, PegRefs>();
   for (const g of groups) {

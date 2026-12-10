@@ -317,10 +317,13 @@ export class OrganEngine {
     if (note.timer !== undefined) window.clearTimeout(note.timer);
     const now = this.ctx.currentTime;
     for (const v of note.voices) {
-      // Read the value the automation has reached, then fall from there: cancelAndHold is
-      // not universal, and .value after cancelScheduledValues is.
+      // Read the value the automation has reached *before* cancelling: cancelScheduledValues
+      // restores the value from before the cancelled automation, so a note let go during its
+      // attack would snap to 0 — a click, and no release fade. cancelAndHold is not universal,
+      // so read first and fall from there.
+      const reached = v.gain.gain.value;
       v.gain.gain.cancelScheduledValues(now);
-      v.gain.gain.setValueAtTime(v.gain.gain.value, now);
+      v.gain.gain.setValueAtTime(reached, now);
       v.gain.gain.linearRampToValueAtTime(0, now + v.release);
       for (const osc of v.oscs) osc.stop(now + v.release + 0.05);
     }
