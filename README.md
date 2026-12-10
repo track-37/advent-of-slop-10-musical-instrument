@@ -53,10 +53,12 @@ rank costs a single oscillator. Pipes speak in 5–50 ms with no decay while hel
 away in a tenth of a second; flue pipes begin with a short heterochromatic chiff of filtered
 noise, reeds with a half-step pip and a tanh saturation whose lowpass follows the wind. The
 celeste is two ranks a few cents apart and the cornet five ranks under one key; the bells
-are inharmonic partials as separate sines with their own decays; the applause is ninety-
-odd noise bursts through wandering bandpass filters, scheduled on a build-hold-decay
-envelope with the occasional whoop. Everything sits in a generated stone-room convolution
-reverb, behind a wind valve and a safety limiter.
+are inharmonic partials as separate sines with their own decays; the applause is an
+ensemble, after Lee & Reiss (*Real-Time Sound Synthesis of Audience Applause*, AES 2020):
+clappers in rows for distance and columns for stereo, each quasi-periodic at a general
+rate with its own variance, every clap a stack of micro-bursts through a filter bank shaped
+by the measured clap spectrum — plus the occasional whoop. Everything sits in a generated
+stone-room convolution reverb, behind a wind valve and a safety limiter.
 
 ## Sources
 

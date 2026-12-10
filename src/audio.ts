@@ -463,63 +463,104 @@ export class OrganEngine {
     osc.stop(t + 0.02);
   }
 
-  // Applause: the audience, not an instrument. Each clap is a short noise burst through a
-  // hand-slap bandpass, scheduled at a density that builds, holds and falls away like a
-  // real one; a voice or two in the crowd occasionally adds a whoop. It runs past the wind
-  // valve — the audience does not need the blower.
+  // Applause: the audience, not an instrument. The model follows Lee & Reiss, "Real-Time
+  // Sound Synthesis of Audience Applause" (AES 2020): clappers sit in rows — distance — and
+  // columns — stereo position — and each claps quasi-periodically at a general rate with
+  // its own variance, so the crowd coheres instead of scattering like rain. A single clap
+  // is noise through a filter bank shaped by the measured clap spectrum (peak near 1 kHz,
+  // an upper slap around 2.5–3 kHz, a sizzle above, and a cupped-hand resonance near 600 Hz
+  // on some), stacked in micro-bursts a few milliseconds apart with a longer tail — the
+  // Roland '80s trick — panned to its clapper and attenuated by its row.
   applause(): void {
     if (this.ctx === null || this.noise === null) return;
-    const t0 = this.ctx.currentTime;
-    const dur = 4.2;
-    const claps = 96;
-    for (let i = 0; i < claps; i += 1) {
-      const u = (i + Math.random() * 0.9) / claps;
-      const at = t0 + 0.12 + u * (dur - 0.7) + (Math.random() - 0.5) * 0.04;
-      const env = this.applauseEnv(at - t0);
-      if (env <= 0.02) continue;
-      this.clap(at, env * (0.45 + Math.random() * 0.55));
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime;
+    const base = 0.29; // a general clapping interval: between disinterested and keen
+    // Rows away from the listener: quieter, and clapping a little faster than the near ones.
+    const rows: Array<{ gain: number; cols: number }> = [
+      { gain: 1, cols: 4 }, { gain: 0.78, cols: 4 }, { gain: 0.6, cols: 4 }, { gain: 0.44, cols: 3 },
+    ];
+    for (let r = 0; r < rows.length; r += 1) {
+      const row = rows[r]!;
+      for (let c = 0; c < row.cols; c += 1) {
+        const clapper = this.makeClapper(row.gain, (c / Math.max(1, row.cols - 1) - 0.5) * (0.8 + r * 0.12), Math.random() < 0.35);
+        const interval = base * (1 + r * 0.08) * (1 + (Math.random() - 0.5) * 0.3);
+        const startAt = t0 + Math.random() * 0.35;
+        const stopAt = t0 + 2.5 + Math.random() * 1.7;
+        let t = startAt + Math.random() * interval;
+        while (t < stopAt) {
+          this.clapAt(t, 0.22 * row.gain * (0.8 + Math.random() * 0.4), clapper);
+          t += interval * (1 + (Math.random() - 0.5) * 0.12);
+        }
+      }
     }
     // One or two single voices in the crowd, never a chorus of them.
     for (let k = 0; k < 2; k += 1) {
-      if (Math.random() < 0.5) this.whoop(t0 + 0.6 + Math.random() * (dur - 1.6));
+      if (Math.random() < 0.5) this.whoop(t0 + 0.6 + Math.random() * 2.6);
     }
   }
 
-  // The shape of an applause: a quick build, a long imperfect hold, a patient fall.
-  private applauseEnv(x: number): number {
-    if (x < 0) return 0;
-    const attack = 0.18;
-    const hold = 2.2;
-    const decay = 1.9;
-    if (x < attack) return x / attack;
-    if (x < attack + hold) return 1 - 0.15 * Math.sin(x * 7.3);
-    const d = (x - attack - hold) / decay;
-    return d >= 1 ? 0 : Math.pow(1 - d, 1.6);
+  // One clapper: its filter bank, its row's volume and its place in the stereo field,
+  // built once and shared by every clap it makes.
+  private makeClapper(gain: number, pan: number, cupped: boolean): AudioNode {
+    const ctx = this.ctx as AudioContext;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 350;
+    hp.Q.value = 0.7;
+    const sum = ctx.createGain();
+    sum.gain.value = 1;
+    const branch = (type: BiquadFilterType, freq: number, q: number, level: number): void => {
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = level;
+      hp.connect(f);
+      f.connect(g);
+      g.connect(sum);
+    };
+    branch('bandpass', 950 + Math.random() * 350, 1.1, 1); // the common peak near 1 kHz
+    branch('bandpass', 2600 + Math.random() * 700, 0.9, 0.75); // the upper slap
+    branch('highpass', 4500, 0.7, 0.22); // the sizzle of a flat clap
+    if (cupped) branch('bandpass', 520 + Math.random() * 200, 2.2, 0.5); // the cupped-hand cavity
+    const vol = ctx.createGain();
+    vol.gain.value = gain;
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    sum.connect(vol);
+    vol.connect(panner);
+    panner.connect(this.cymBus as GainNode);
+    return hp;
   }
 
-  private clap(t: number, level: number): void {
-    if (this.ctx === null || this.noise === null) return;
-    const ctx = this.ctx;
+  // One clap: the noise burst stacked in three micro-bursts a few milliseconds apart —
+  // no pair of hands is perfectly together — with a longer tail behind them, the way a
+  // real clap carries the room with it.
+  private clapAt(t: number, peak: number, into: AudioNode): void {
+    const ctx = this.ctx as AudioContext;
+    const noise = this.noise as AudioBuffer;
     const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    // Every pair of hands is a little different: the slap band wanders.
-    bp.frequency.value = 1200 + Math.random() * 2600;
-    bp.Q.value = 0.8 + Math.random() * 1.2;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 6000 + Math.random() * 3000;
+    src.buffer = noise;
     const g = ctx.createGain();
-    const peak = 0.16 * level;
+    const release = 0.02 + Math.random() * 0.04; // the longer the release, the keener the crowd
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(peak, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(1e-4, t + 0.05 + Math.random() * 0.05);
-    src.connect(bp);
-    bp.connect(lp);
-    lp.connect(g);
-    g.connect(this.cymBus as GainNode);
-    src.start(t, Math.random() * 1.8, 0.12);
+    for (let k = 0; k < 3; k += 1) {
+      const bt = t + k * (0.008 + Math.random() * 0.004);
+      const pk = peak * (k === 0 ? 1 : Math.pow(0.7, k));
+      g.gain.setValueAtTime(0, bt);
+      g.gain.linearRampToValueAtTime(pk, bt + 0.001);
+      g.gain.exponentialRampToValueAtTime(pk * 0.03, bt + 0.012 + release * 0.3);
+      g.gain.linearRampToValueAtTime(0, bt + 0.018 + release * 0.5);
+    }
+    const tailAt = t + 0.033;
+    g.gain.setValueAtTime(peak, tailAt);
+    g.gain.exponentialRampToValueAtTime(1e-4, tailAt + 0.08 + release);
+    g.gain.linearRampToValueAtTime(0, tailAt + 0.1 + release);
+    src.connect(g);
+    g.connect(into);
+    src.start(t, Math.random() * 1.7, 0.3);
   }
 
   // A single voice in the crowd: noise through two formant bands with a rising contour,
