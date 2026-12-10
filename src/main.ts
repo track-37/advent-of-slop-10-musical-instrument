@@ -36,26 +36,53 @@ const ui = buildOrgan(app, {
   },
 });
 
-const hint = document.createElement('div');
-hint.id = 'hint';
-hint.textContent = 'Press any key — the organ is breathing.';
+  // The instructions pop up at startup with a Play! button; pressing it (or playing
+  // anywhere outside the panel) shrinks them to a small "?" at the top left, which brings
+  // them back at any time. Nothing of the console is covered for long, and never the pedals.
+  const intro = document.createElement('div');
+  intro.className = 'intro';
+  intro.setAttribute('role', 'dialog');
+  intro.setAttribute('aria-label', 'How to play');
+  const introText = document.createElement('div');
+  introText.innerHTML =
+    '<b>0</b> pedals · <b>1</b>–<b>3</b> manuals · <b>4</b> stops &nbsp;—&nbsp; <b>A–Z</b> play the ' +
+    'selected keyboard · <b>Space</b> applause · <b>↑</b>/<b>↓</b> or the treadles blower &nbsp;—&nbsp; mouse, touch and ' +
+    'keyboard all play and pull stops.';
+  const playBtn = document.createElement('button');
+  playBtn.type = 'button';
+  playBtn.className = 'playbtn';
+  playBtn.textContent = 'Play!';
+  intro.append(introText, playBtn);
+  app.append(intro);
 
-const help = document.createElement('div');
-help.className = 'help';
-help.innerHTML =
-  '<b>0</b> pedals · <b>1</b>–<b>3</b> manuals · <b>4</b> stops &nbsp;—&nbsp; <b>A–Z</b> play the ' +
-  'selected keyboard · <b>Space</b> applause · <b>↑</b>/<b>↓</b> or the treadles blower &nbsp;—&nbsp; mouse, touch and ' +
-  'keyboard all play and pull stops.';
+  const helpBtn = document.createElement('button');
+  helpBtn.type = 'button';
+  helpBtn.className = 'helpbtn';
+  helpBtn.textContent = '?';
+  helpBtn.setAttribute('aria-label', 'How to play');
+  helpBtn.hidden = true;
+  app.append(helpBtn);
 
-const foot = document.createElement('div');
-foot.className = 'foot';
-foot.append(hint, help);
-
-app.append(foot);
+  const showIntro = (): void => {
+    intro.hidden = false;
+    helpBtn.hidden = true;
+  };
+  const hideIntro = (): void => {
+    intro.hidden = true;
+    helpBtn.hidden = false;
+  };
+  showIntro();
+  playBtn.addEventListener('click', () => {
+    wake();
+    hideIntro();
+  });
+  helpBtn.addEventListener('click', showIntro);
+  document.addEventListener('pointerdown', (e) => {
+    if (!intro.hidden && !intro.contains(e.target as Node)) hideIntro();
+  });
 
 function wake(): void {
   engine.ensure();
-  hint.hidden = true;
 }
 
 function setMode(m: number): void {
@@ -119,6 +146,7 @@ function boardForMode(m: number): Board {
 
 window.addEventListener('keydown', (e: KeyboardEvent) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!intro.hidden) hideIntro();
   wake();
   if (e.key >= '0' && e.key <= '4') {
     setMode(Number(e.key));

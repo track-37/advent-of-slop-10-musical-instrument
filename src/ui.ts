@@ -148,16 +148,21 @@ const css = `
   .bulbglow { animation: twinkle 2.8s ease-in-out infinite; }
   @keyframes twinkle { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
   #needle { transition: transform .12s; }
-  .foot { position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px;
-    display: flex; flex-direction: column; align-items: center; gap: 4px;
-    max-width: min(1020px, 96vw); }
-  .help { text-align: center; font: 400 12px/1.6 system-ui, sans-serif;
-    color: #a89878; background: rgba(11, 9, 6, .78); border-radius: 8px; padding: 3px 14px; }
-  .help b { color: #e2ab2f; font-weight: 600; }
-  #hint { font: 400 13px system-ui, sans-serif; color: #e2ab2f; background: rgba(11, 9, 6, .78);
-    border-radius: 8px; padding: 3px 14px; animation: hintpulse 1.6s ease-in-out infinite; }
-  #hint[hidden] { display: none; }
-  @keyframes hintpulse { 50% { opacity: .4; } }
+  .intro { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
+    max-width: min(620px, 94vw); padding: 16px 20px 14px; text-align: center;
+    font: 400 13px/1.7 system-ui, sans-serif; color: #a89878;
+    background: rgba(11, 9, 6, .93); border: 1px solid #8f6a1f; border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
+  .intro b { color: #e2ab2f; font-weight: 600; }
+  .intro .playbtn { display: block; margin: 12px auto 0; padding: 7px 30px; cursor: pointer;
+    font: 700 15px Georgia, serif; letter-spacing: .5px; color: #241708;
+    background: linear-gradient(#e8bd5e, #c1913a 55%, #8f6a1f); border: 1px solid #6e4f14; border-radius: 8px; }
+  .intro .playbtn:hover { filter: brightness(1.08); }
+  .intro[hidden], .helpbtn[hidden] { display: none; }
+  .helpbtn { position: fixed; top: 10px; left: 10px; z-index: 5; width: 34px; height: 34px; cursor: pointer;
+    font: 700 16px Georgia, serif; color: #e2ab2f; background: rgba(11, 9, 6, .85);
+    border: 1.5px solid #8f6a1f; border-radius: 50%; }
+  .helpbtn:hover { filter: brightness(1.2); }
 `;
 
 interface GeomEntry {
