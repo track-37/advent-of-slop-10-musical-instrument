@@ -26,8 +26,9 @@ Twenty-six of them, a letter each, across the two jambs: Bourdon 16′, Principa
 Gedackt 8′, Salicional 8′, Rohrflöte 8′, Octave 4′, Spitzflöte 4′, Quinte 5⅓′, Nazard 2⅔′,
 Super Octave 2′, Cornet V, Tierce 1⅗′, Larigot 1⅓′, Sifflöte 1′, Mixtur IV, Scharff IV,
 Trumpet 8′, Clarion 4′, Posaune 16′, Vox Humana 8′, Vox Celeste 8′, Unda Maris 8′,
-Tremulant, Campane, Subprincipal 16′ and Zimbel III — the reeds' engravings in red, as
-builders colour them. Principal, Gedackt and Octave are drawn when the page arrives.
+Tremulant, Campane, Subprincipal 16′ and Zimbel III. Under each knob a little tin nameplate
+with its name cut into it and lit on one edge so it reads as engraved; the reeds are cut in
+red, as builders colour them. Principal, Gedackt and Octave are drawn when the page arrives.
 
 ## How the sound is made
 
@@ -51,8 +52,8 @@ pictures or audio, and `public/preview.png` is a screenshot of the page itself.
 
 - Agent: [OpenCode](https://opencode.ai), in one session.
 - Model: Qwen 4 (`qwen4-35b`), provider `strata`.
-- Tokens, as of the final push of this entry: 111,494 in, 64,203 out, 122,031 reasoning,
-  15,346,766 read from cache. (Counted from the session log; the numbers kept moving while
+- Tokens, as of the final push of this entry: 433,509 in, 87,620 out, 156,955 reasoning,
+  23,852,413 read from cache. (Counted from the session log; the numbers kept moving while
   this page was being rewritten.)
 - Research first: Pykett's trendline analysis of pipe spectra and Stratman's *Synthesizing
   Organ Sounds* for the stop profiles, chiff and reed attack; the usual noise-plus-filter
