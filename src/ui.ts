@@ -140,8 +140,7 @@ const css = `
   .applausebtn { cursor: pointer; }
   .applausebtn.hit { animation: cympulse .18s ease-out; transform-box: fill-box; transform-origin: center; }
   @keyframes cympulse { 0% { transform: scale(.9); } 100% { transform: scale(1); } }
-  .treadle { cursor: pointer; transition: transform .07s; }
-  .treadle.down { transform: translateY(2.5px); }
+  .treadle { cursor: pointer; }
   .pipe { transition: filter .09s; }
   .pipe.sounding { filter: brightness(1.6) drop-shadow(0 0 6px rgba(226, 171, 47, .8)); }
   #tremLamp { transition: fill .15s; }
@@ -719,39 +718,69 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     }),
   );
 
-  // The blower treadles: a pair of little oak pedals lying in that well, the way the old
-  // pump organs fed their bellows by foot — the left one lets the wind out, the right one
-  // feeds it in. A tap steps the blower one notch; holding keeps it stepping.
+  // Pedal board, base and cheeks.
+  const pedals = buildPedals(handlers, keys, geom);
+  world.append(pedals.group);
+
+  // The blower treadles: a pair of broad oak boards lying in front of the pedal board, the
+  // way the old pump organs set theirs — the left one lets the wind out, the right one feeds
+  // it in. They rock under the thumb like a real treadle: the near half dips and the far
+  // half kicks up and back. A tap steps the blower one notch; holding keeps it stepping.
+  const TH = 0.26; // radians of rock under a press
+  const TC = Math.cos(TH);
+  const TS = Math.sin(TH);
   const treadle = (x0: number, x1: number, dir: -1 | 1, label: string): void => {
     const y = -16;
-    const z0 = 10.6;
-    const z1 = 15.4;
-    const g = el('g', { class: 'treadle' },
-      el('polygon', {
-        points: pts(proj(x0, y, z0), proj(x1, y, z0), proj(x1, y, z1), proj(x0, y, z1)),
-        fill: 'url(#pedalTop)', filter: 'url(#woodOak)', stroke: '#241708', 'stroke-width': 0.3,
-      }),
-      // The caption, cut into the treadle face like the knee panel's name.
-      el('text', {
-        transform: panelMatrix([(x0 + x1) / 2, y, (z0 + z1) / 2 + 0.3] as Pt3, [1, 0, 0], [0, 0, 1]),
-        'text-anchor': 'middle', 'font-size': 1.15, fill: 'rgba(255,255,255,.25)', 'font-family': 'Georgia, serif', 'letter-spacing': 0.2,
-      }, label),
-      el('text', {
-        transform: panelMatrix([(x0 + x1) / 2, y, (z0 + z1) / 2 + 0.38] as Pt3, [1, 0, 0], [0, 0, 1]),
-        'text-anchor': 'middle', 'font-size': 1.15, fill: '#241708', 'font-family': 'Georgia, serif', 'letter-spacing': 0.2,
-      }, label),
-      el('title', {}, dir < 0 ? 'Wind down — tap, or hold to keep stepping' : 'Wind up — tap, or hold to keep stepping'),
+    const z0 = 28.5;
+    const z1 = 35;
+    const zm = (z0 + z1) / 2;
+    const xm = (x0 + x1) / 2;
+    // Rock about the lateral axis through the middle of the board: a point (dy, dz) away
+    // from it moves to (dy·cos − dz·sin, dy·sin + dz·cos), so the near half dips and the far
+    // half rises and bends back.
+    const rock = (x: number, dy: number, dz: number): Pt3 => [x, y + dy * TC - dz * TS, zm + dy * TS + dz * TC];
+    const topRest = pts(proj(x0, y, z0), proj(x1, y, z0), proj(x1, y, z1), proj(x0, y, z1));
+    const topRocked = pts(
+      proj(...rock(x0, 0, z0 - zm)), proj(...rock(x1, 0, z0 - zm)),
+      proj(...rock(x1, 0, z1 - zm)), proj(...rock(x0, 0, z1 - zm)),
     );
+    const frontRest = pts(proj(x0, y, z1), proj(x1, y, z1), proj(x1, y - 2.2, z1), proj(x0, y - 2.2, z1));
+    const frontRocked = pts(
+      proj(...rock(x0, 0, z1 - zm)), proj(...rock(x1, 0, z1 - zm)),
+      proj(...rock(x1, -2.2, z1 - zm)), proj(...rock(x0, -2.2, z1 - zm)),
+    );
+    const capT = (o: Pt3, ey: Pt3): string => panelMatrix(o, [1, 0, 0], ey);
+    const shineT = capT([xm, y, zm + 0.42], [0, 0, 1]);
+    const engrT = capT([xm, y, zm + 0.5], [0, 0, 1]);
+    const shineR = capT(rock(xm, 0, 0.42), [0, -TS, TC]);
+    const engrR = capT(rock(xm, 0, 0.5), [0, -TS, TC]);
+    const g = el('g', { class: 'treadle' });
+    const top = el('polygon', { points: topRest, fill: 'url(#pedalTop)', filter: 'url(#woodOak)', stroke: '#241708', 'stroke-width': 0.3 });
+    const front = el('polygon', { points: frontRest, fill: 'url(#pedalFront)', filter: 'url(#woodOak)', stroke: '#241708', 'stroke-width': 0.3 });
+    const shine = el('text', {
+      transform: shineT, 'text-anchor': 'middle', 'font-size': 1.15, fill: 'rgba(255,255,255,.25)', 'font-family': 'Georgia, serif', 'letter-spacing': 0.2,
+    }, label);
+    const engrave = el('text', {
+      transform: engrT, 'text-anchor': 'middle', 'font-size': 1.15, fill: '#241708', 'font-family': 'Georgia, serif', 'letter-spacing': 0.2,
+    }, label);
+    const press = (on: boolean): void => {
+      top.setAttribute('points', on ? topRocked : topRest);
+      front.setAttribute('points', on ? frontRocked : frontRest);
+      shine.setAttribute('transform', on ? shineR : shineT);
+      engrave.setAttribute('transform', on ? engrR : engrT);
+    };
+    g.append(top, front, shine, engrave,
+      el('title', {}, dir < 0 ? 'Wind down — tap, or hold to keep stepping' : 'Wind up — tap, or hold to keep stepping'));
     let holdTimer = 0;
     let holdInterval = 0;
     const release = (): void => {
-      g.classList.remove('down');
+      press(false);
       window.clearTimeout(holdTimer);
       window.clearInterval(holdInterval);
     };
     g.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      g.classList.add('down');
+      press(true);
       handlers.onWindStep(dir);
       // A tap is one notch; held, the blower keeps walking.
       holdTimer = window.setTimeout(() => {
@@ -769,12 +798,8 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     window.addEventListener('blur', release);
     world.append(g);
   };
-  treadle(-16, -2, -1, 'WIND −');
-  treadle(2, 16, 1, 'WIND +');
-
-  // Pedal board, base and cheeks.
-  const pedals = buildPedals(handlers, keys, geom);
-  world.append(pedals.group);
+  treadle(-18, -2.5, -1, 'WIND −');
+  treadle(2.5, 18, 1, 'WIND +');
 
   // Mode plates on a rail across the knee panel.
   const plates: SVGElement[] = [];

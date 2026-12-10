@@ -22,10 +22,10 @@ Play it: <https://track-37.github.io/advent-of-slop-10-musical-instrument/>
   move the blower — wind sets the volume (four times as loud at full wind as at half),
   the brightness, and below a whisper of wind the organ cannot speak at all. The organ
   opens at half wind. The applause ignores the blower; the audience did not bring it.
-- On touch and mouse, the pair of blower treadles in the well between the manuals and the
-  pedal board does the blower's work, the way the old pump organs fed their bellows by
-  foot: the left one lets the wind out, the right one feeds it in. A tap steps a notch;
-  holding keeps it stepping.
+- On touch and mouse, the pair of blower treadles lying in front of the pedal board, the
+  way the old pump organs set theirs, does the blower's work: the left one lets the wind
+  out, the right one feeds it in. They rock under the press like a real treadle; a tap
+  steps a notch, holding keeps it stepping.
 - The mouse and touch play anywhere: press any key, click any knob, plate or the APPLAUSE
   button, whatever mode is showing.
 - Any window works: the console's bounding box is the viewBox, so on a landscape page the
