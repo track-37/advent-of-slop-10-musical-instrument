@@ -13,7 +13,6 @@
 
 import { DIV_NAMES, STOPS } from './stops';
 import type { Division, Stop } from './stops';
-import { buildSheetMusic } from './sheet';
 
 export type Board = 'pedal' | 'm1' | 'm2' | 'm3';
 
@@ -880,7 +879,6 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
   // The music desk: a little shelf above the top manual, the chorus sheet lying on it the
   // way an organist's music lies — white paper, black notes, tilted back to read — with a
   // brass lamp at the end of the shelf leaning over to light the page.
-  const music = buildSheetMusic();
   const desk = el('g', {});
   for (const px of [-13, 13]) {
     desk.append(el('polygon', {
@@ -899,16 +897,14 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     }),
     el('title', {}, 'The music desk — Jingle Bells, chorus, with the letter under each note'),
   );
-  // The paper, tilted back on the shelf as a music desk tilts; the music is placed on its
-  // plane by one affine matrix from the page's own local units to the projected corners.
-  desk.append(el('polygon', {
-    points: pts(proj(-13, 17.7, -8.5), proj(13, 17.7, -8.5), proj(13, 22.0, -10.1), proj(-13, 22.0, -10.1)),
-    fill: '#f6f1e2', stroke: 'rgba(0,0,0,.25)', 'stroke-width': 0.2,
+  // The paper, tilted back on the shelf as a music desk tilts. The sheet is a flat image
+  // lying on the page, 26 cm across and as long as the paper slants, placed on its plane
+  // by one affine matrix: a leaf element with one bbox, nothing to explode.
+  desk.append(el('image', {
+    href: 'sheet.png', width: 26, height: Math.hypot(22.0 - 17.7, 10.1 - 8.5),
+    preserveAspectRatio: 'none',
+    transform: panelMatrix([-13, 22.0, -10.1], [1, 0, 0], [0, 17.7 - 22.0, -8.5 + 10.1]),
   }));
-  const cmPerUnitX = 26 / music.width;
-  desk.append(el('g', {
-    transform: panelMatrix([-13, 22.0, -10.1], [cmPerUnitX, 0, 0], [0, 17.7 - 22.0, -8.5 + 10.1]),
-  }, music.g));
   // The lamp: a brass post and arm at the shelf's right end, a shade leaning over the
   // page, and a warm glow lying on the paper.
   const lampX = 17.5;
@@ -941,10 +937,18 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
   // corners cover the console's box.
   const bb = world.getBBox();
   const m = 6;
-  const fx = bb.x - m;
-  const fy = bb.y - m;
-  const fw = bb.width + 2 * m;
-  const fh = bb.height + 2 * m;
+  let fx = bb.x - m;
+  let fy = bb.y - m;
+  let fw = bb.width + 2 * m;
+  let fh = bb.height + 2 * m;
+  // One stray element should never be able to shrink the console: if the box comes back
+  // unusable — non-finite or absurdly large — fall back to the console's own extent.
+  if (!Number.isFinite(fx) || !Number.isFinite(fy) || !Number.isFinite(fw) || !Number.isFinite(fh) || fw > 2000 || fh > 2000) {
+    fx = 200;
+    fy = 60;
+    fw = 800;
+    fh = 440;
+  }
   svg.setAttribute('viewBox', `${fx.toFixed(1)} ${fy.toFixed(1)} ${fw.toFixed(1)} ${fh.toFixed(1)}`);
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   const lamp = el('radialGradient', { id: 'lamp', cx: 0.5, cy: 0.5, r: 0.5 });

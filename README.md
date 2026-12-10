@@ -75,8 +75,11 @@ stone-room convolution reverb, behind a wind valve and a safety limiter.
 
 ## Sources
 
-None. Every sound is computed in the browser at runtime; the page loads no external data,
-pictures or audio, and `public/preview.png` is a screenshot of the page itself.
+Nothing external. Every sound is computed in the browser at runtime; the page loads no
+external data, pictures or audio. `public/preview.png` is a screenshot of the page itself,
+and `public/sheet.png` — the chorus sheet on the music desk — is drawn by
+`tools/make-sheet.py` (Pillow) from the note tables in its own header; regenerate it with
+`python3 tools/make-sheet.py`.
 
 ## How it was made
 
