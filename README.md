@@ -25,6 +25,8 @@ Play it: <https://track-37.github.io/advent-of-slop-10-musical-instrument/>
 - Any window works: the console's bounding box is the viewBox, so on a landscape page the
   jambs reach the page edges, on a portrait phone the whole console fits inside, and at
   every size in between nothing is out of reach.
+- For Advent, an evergreen garland with warm incandescent lights — the amber-white of a
+  real Christmas mini-light — is swagged across the top of the case, and nothing else.
 
 ## Stops
 

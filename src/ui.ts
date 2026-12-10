@@ -143,6 +143,8 @@ const css = `
   .pipe.sounding { filter: brightness(1.6) drop-shadow(0 0 6px rgba(226, 171, 47, .8)); }
   #tremLamp { transition: fill .15s; }
   #tremLamp.on { fill: #e2ab2f; filter: drop-shadow(0 0 4px rgba(226, 171, 47, .9)); }
+  .bulbglow { animation: twinkle 2.8s ease-in-out infinite; }
+  @keyframes twinkle { 0%, 100% { opacity: .7; } 50% { opacity: 1; } }
   #needle { transition: transform .12s; }
   .foot { position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px;
     display: flex; flex-direction: column; align-items: center; gap: 4px;
@@ -384,6 +386,77 @@ const DIV_COLOR: Record<Division, string> = {
   great: '#e2ab2f', swell: '#8fb4d9', choir: '#9fc98f', pedal: '#d98f7f',
 };
 
+// Advent, at the top of the case: an evergreen garland swagged in three drapes, with warm
+// incandescent bulbs woven into the branches — the amber-white of a real Christmas
+// mini-light (~2400 K), no colours, just a faint shimmer as the glass breathes.
+const GREENS = ['#16301c', '#1e4028', '#2a5233', '#20452a', '#123a20', '#33603c'];
+const BULB_CORES = ['#ffe9c4', '#ffdfae', '#fff3d8'];
+
+function buildGarland(): SVGGElement {
+  const g = el('g', { 'pointer-events': 'none' });
+  const yTop = 16.5;
+  const sag = 3.2;
+  const knots = [-44, -14.67, 14.67, 44];
+  const at = (t: number, x0: number, x1: number): Pt3 => {
+    const u = t * 2 - 1;
+    return [x0 + (x1 - x0) * t, yTop - sag * (1 - u * u), -8];
+  };
+  // The woody stem first, in three drapes, then the boughs' needles over it.
+  const swags: Array<{ x0: number; x1: number }> = [];
+  const cord: string[] = [];
+  for (let s = 0; s < knots.length - 1; s += 1) {
+    const x0 = knots[s] ?? 0;
+    const x1 = knots[s + 1] ?? 0;
+    swags.push({ x0, x1 });
+    const path: string[] = [];
+    for (let i = 0; i <= 40; i += 1) {
+      const p = proj(...at(i / 40, x0, x1));
+      path.push(`${p[0].toFixed(1)} ${p[1].toFixed(1)}`);
+    }
+    cord.push(`M ${path.join(' L ')}`);
+  }
+  g.append(el('path', { d: cord.join(' '), fill: 'none', stroke: '#33230e', 'stroke-width': 2.6, opacity: 0.95 }));
+  for (const { x0, x1 } of swags) {
+    for (let i = 0; i <= 40; i += 1) {
+      const t = i / 40;
+      const p = proj(...at(t, x0, x1));
+      // The tangent of the drape, so the needles sweep backwards along the stem the way
+      // needles sweep along a cut bough.
+      const q = proj(...at(Math.min(1, t + 0.03), x0, x1));
+      const ax = q[0] - p[0];
+      const ay = q[1] - p[1];
+      const len = Math.hypot(ax, ay) || 1;
+      const ux = ax / len;
+      const uy = ay / len;
+      for (let k = 0; k < 8; k += 1) {
+        const spread = (k / 7 - 0.5) * 2.6 + (Math.random() - 0.5) * 0.3;
+        const c = Math.cos(spread);
+        const s2 = Math.sin(spread);
+        const dx = -ux * c + uy * s2;
+        const dy = -ux * s2 - uy * c;
+        const l = 4 + Math.random() * 4;
+        g.append(el('line', {
+          x1: p[0], y1: p[1], x2: p[0] + dx * l, y2: p[1] + dy * l,
+          stroke: GREENS[(i + k) % GREENS.length] ?? '#1e4028',
+          'stroke-width': 1.1, 'stroke-linecap': 'round', opacity: 0.95,
+        }));
+      }
+    }
+    // The bulbs, woven into the branches rather than hung in front of them.
+    for (let k = 0; k < 6; k += 1) {
+      const p = proj(...at((k + 0.5) / 6, x0, x1));
+      g.append(
+        el('circle', {
+          class: 'bulbglow', cx: p[0], cy: p[1] + 1.5, r: 8, fill: 'url(#bulbGlow)',
+          style: `animation-delay:-${(Math.random() * 2.8).toFixed(2)}s`,
+        }),
+        el('circle', { cx: p[0], cy: p[1] + 1.5, r: 2.2, fill: BULB_CORES[k % BULB_CORES.length] ?? '#ffe9c4' }),
+      );
+    }
+  }
+  return g;
+}
+
 interface JambGroup {
   division: Division;
   col: 0 | 1;
@@ -488,6 +561,13 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     woodFilter('woodOak', '0.005 0.09', 7),
     woodFilter('woodDark', '0.008 0.13', 23),
   );
+  const bulbGlow = el('radialGradient', { id: 'bulbGlow', cx: 0.5, cy: 0.5, r: 0.5 });
+  bulbGlow.append(
+    el('stop', { offset: '0%', 'stop-color': 'rgba(255,190,110,0.55)' }),
+    el('stop', { offset: '40%', 'stop-color': 'rgba(255,160,70,0.28)' }),
+    el('stop', { offset: '100%', 'stop-color': 'rgba(255,140,50,0)' }),
+  );
+  defs.append(bulbGlow);
   svg.append(defs);
 
   // Everything the player sees lives in `world`; its bounding box becomes the viewBox, so
@@ -641,6 +721,10 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     tremLamp,
     el('text', { x: cA[0], y: cA[1] - 34, 'text-anchor': 'middle', 'font-size': 6, fill: '#c9b98f', 'font-family': 'Georgia, serif', 'letter-spacing': 1 }, 'TREM.'),
   );
+
+  // The garland goes on last of the world's own parts, so its drapes hang in front of the
+  // pipes and the case back, the way a garland slung over a console would.
+  world.append(buildGarland());
 
   svg.addEventListener('contextmenu', (e) => e.preventDefault());
 
