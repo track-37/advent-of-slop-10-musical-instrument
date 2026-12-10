@@ -30,6 +30,10 @@ const ui = buildOrgan(app, {
   onStopToggle: (id) => toggleStop(id),
   onMode: (m) => setMode(m),
   onApplause: () => hitApplause(),
+  onWindStep: (dir) => {
+    wake();
+    setWind(wind + dir * WIND_STEP);
+  },
 });
 
 const hint = document.createElement('div');
@@ -40,7 +44,7 @@ const help = document.createElement('div');
 help.className = 'help';
 help.innerHTML =
   '<b>0</b> pedals · <b>1</b>–<b>3</b> manuals · <b>4</b> stops &nbsp;—&nbsp; <b>A–Z</b> play the ' +
-  'selected keyboard · <b>Space</b> applause · <b>↑</b>/<b>↓</b> blower &nbsp;—&nbsp; mouse, touch and ' +
+  'selected keyboard · <b>Space</b> applause · <b>↑</b>/<b>↓</b> or the treadles blower &nbsp;—&nbsp; mouse, touch and ' +
   'keyboard all play and pull stops.';
 
 const foot = document.createElement('div');

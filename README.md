@@ -19,9 +19,13 @@ Play it: <https://track-37.github.io/advent-of-slop-10-musical-instrument/>
   console, so the same key on two manuals is two different rooms.
 - `Space` is the audience's applause — a synthesized crowd that builds, holds and falls
   away, whoop included; the brass APPLAUSE button on the knee panel joins in. `↑` / `↓`
-  move the blower — wind sets the volume (three times as loud at full wind as at half),
+  move the blower — wind sets the volume (four times as loud at full wind as at half),
   the brightness, and below a whisper of wind the organ cannot speak at all. The organ
   opens at half wind. The applause ignores the blower; the audience did not bring it.
+- On touch and mouse, the pair of blower treadles in the well between the manuals and the
+  pedal board does the blower's work, the way the old pump organs fed their bellows by
+  foot: the left one lets the wind out, the right one feeds it in. A tap steps a notch;
+  holding keeps it stepping.
 - The mouse and touch play anywhere: press any key, click any knob, plate or the APPLAUSE
   button, whatever mode is showing.
 - Any window works: the console's bounding box is the viewBox, so on a landscape page the

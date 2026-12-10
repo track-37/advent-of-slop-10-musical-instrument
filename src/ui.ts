@@ -22,6 +22,7 @@ export interface OrganHandlers {
   onStopToggle(id: string): void;
   onMode(mode: number): void;
   onApplause(): void;
+  onWindStep(dir: -1 | 1): void;
 }
 
 export interface OrganUI {
@@ -139,6 +140,8 @@ const css = `
   .applausebtn { cursor: pointer; }
   .applausebtn.hit { animation: cympulse .18s ease-out; transform-box: fill-box; transform-origin: center; }
   @keyframes cympulse { 0% { transform: scale(.9); } 100% { transform: scale(1); } }
+  .treadle { cursor: pointer; transition: transform .07s; }
+  .treadle.down { transform: translateY(2.5px); }
   .pipe { transition: filter .09s; }
   .pipe.sounding { filter: brightness(1.6) drop-shadow(0 0 6px rgba(226, 171, 47, .8)); }
   #tremLamp { transition: fill .15s; }
@@ -715,6 +718,59 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
       fill: '#241708', stroke: 'none',
     }),
   );
+
+  // The blower treadles: a pair of little oak pedals lying in that well, the way the old
+  // pump organs fed their bellows by foot — the left one lets the wind out, the right one
+  // feeds it in. A tap steps the blower one notch; holding keeps it stepping.
+  const treadle = (x0: number, x1: number, dir: -1 | 1, label: string): void => {
+    const y = -16;
+    const z0 = 10.6;
+    const z1 = 15.4;
+    const g = el('g', { class: 'treadle' },
+      el('polygon', {
+        points: pts(proj(x0, y, z0), proj(x1, y, z0), proj(x1, y, z1), proj(x0, y, z1)),
+        fill: 'url(#pedalTop)', filter: 'url(#woodOak)', stroke: '#241708', 'stroke-width': 0.3,
+      }),
+      // The caption, cut into the treadle face like the knee panel's name.
+      el('text', {
+        transform: panelMatrix([(x0 + x1) / 2, y, (z0 + z1) / 2 + 0.3] as Pt3, [1, 0, 0], [0, 0, 1]),
+        'text-anchor': 'middle', 'font-size': 1.15, fill: 'rgba(255,255,255,.25)', 'font-family': 'Georgia, serif', 'letter-spacing': 0.2,
+      }, label),
+      el('text', {
+        transform: panelMatrix([(x0 + x1) / 2, y, (z0 + z1) / 2 + 0.38] as Pt3, [1, 0, 0], [0, 0, 1]),
+        'text-anchor': 'middle', 'font-size': 1.15, fill: '#241708', 'font-family': 'Georgia, serif', 'letter-spacing': 0.2,
+      }, label),
+      el('title', {}, dir < 0 ? 'Wind down — tap, or hold to keep stepping' : 'Wind up — tap, or hold to keep stepping'),
+    );
+    let holdTimer = 0;
+    let holdInterval = 0;
+    const release = (): void => {
+      g.classList.remove('down');
+      window.clearTimeout(holdTimer);
+      window.clearInterval(holdInterval);
+    };
+    g.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      g.classList.add('down');
+      handlers.onWindStep(dir);
+      // A tap is one notch; held, the blower keeps walking.
+      holdTimer = window.setTimeout(() => {
+        holdInterval = window.setInterval(() => handlers.onWindStep(dir), 120);
+      }, 380);
+      const up = (ev: PointerEvent): void => {
+        if (ev.pointerId !== e.pointerId) return;
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        release();
+      };
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
+    window.addEventListener('blur', release);
+    world.append(g);
+  };
+  treadle(-16, -2, -1, 'WIND −');
+  treadle(2, 16, 1, 'WIND +');
 
   // Pedal board, base and cheeks.
   const pedals = buildPedals(handlers, keys, geom);
