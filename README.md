@@ -38,9 +38,12 @@ Super Octave 2′, Cornet V, Tierce 1⅗′, Larigot 1⅓′, Sifflöte 1′, Mi
 Trumpet 8′, Clarion 4′, Posaune 16′, Vox Humana 8′, Vox Celeste 8′, Unda Maris 8′,
 Tremulant, Campane, Subprincipal 16′ and Zimbel III — plus Principal 8′ and Octave 4′ in
 the Pedal column, the ranks that make the pedals audible; mode 4's letters cover the
-original twenty-six, so those two answer to the mouse. Under each knob a little tin
-nameplate with its name cut into it and lit on one edge so it reads as engraved; the reeds
-are cut in red, as builders colour them. The columns are grouped by division — Great and
+original twenty-six, so those two answer to the mouse. Beside each knob a little tin
+nameband carries its name cut into it and lit on one edge so it reads as engraved — long
+names condensed to the band — and each drawknob stands in a dark holder let into the panel:
+pushed, the face sits flush and dark; drawn, it stands off on a stem, catches the light on
+top and casts a soft shadow on the panel. The reeds are cut in red, as builders colour them.
+The columns are grouped by division — Great and
 Swell on the left jamb, Choir and Pedal on the right — and the Tremulant stands outside
 the divisions, pulsing the whole wind. The organ arrives with Principal and Octave drawn in
 the Great, Gedackt and Vox Celeste in the Swell, Spitzflöte and Vox Humana in the Choir,

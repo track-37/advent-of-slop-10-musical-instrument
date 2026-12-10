@@ -3,13 +3,13 @@
 // consoles terrace them. There is no camera here — the scene is defined in centimetres and
 // projected through a pinhole (`proj`), so the manuals converge the way they do in a
 // photograph, the black keys stand up off the whites, and a drawn knob stands off its
-// jamb. The wood is procedural: feTurbulence stretched along the grain, desaturated and
-// multiplied into the oak. Each stop carries a little tin nameplate with its name cut into
-// it, highlighted on one edge so the letters read as engraved rather than printed.
+// jamb on a stem. The wood is procedural: feTurbulence stretched along the grain, desaturated
+// and multiplied into the oak. Each stop carries a little tin nameband beside its knob, the
+// name cut into it and lit on one edge so the letters read as engraved rather than printed,
+// condensed to the band when it is too long.
 //
-// The console's bounding box becomes the viewBox at runtime, and the svg covers the window
-// with preserveAspectRatio slice: on a landscape page the jambs reach the left and right
-// edges, and the crop falls where the case is plainest.
+// The console's bounding box becomes the viewBox at runtime, and the svg fits that box to the
+// window: the whole console stays inside whatever size it is shown at.
 
 import { DIV_NAMES, STOPS } from './stops';
 import type { Division, Stop } from './stops';
@@ -130,7 +130,7 @@ const css = `
   .jamb { transition: filter .2s; }
   .jamb.active { filter: drop-shadow(0 0 9px rgba(226, 171, 47, .55)); }
   .peg { cursor: pointer; }
-  .peg .knob, .peg .ring, .peg .shadow { transition: opacity .15s; }
+  .peg .stem, .peg .ring, .peg .shadow { transition: opacity .15s; }
   .plate { cursor: pointer; }
   .plate rect, .plate text { transition: fill .15s; }
   .plate.active { filter: drop-shadow(0 0 5px rgba(226, 171, 47, .45)); }
@@ -170,11 +170,13 @@ interface KeyRefs {
 }
 
 interface PegRefs {
-  knob: SVGEllipseElement;
-  ring: SVGEllipseElement;
+  face: SVGEllipseElement;
+  glint: SVGEllipseElement;
+  stem: SVGPolygonElement;
   shadow: SVGEllipseElement;
-  drawn: Pt;
-  pushed: Pt;
+  ring: SVGEllipseElement;
+  drawn: { c: Pt; rx: number; ry: number };
+  pushed: { c: Pt; rx: number; ry: number };
 }
 
 // One manual: twenty-six keys standing in terraced oak, whites in a row and blacks riding
@@ -464,15 +466,16 @@ interface JambGroup {
 }
 
 // A stop jamb: an oak panel angled towards the player, carrying one column of drawknobs
-// per division it serves, with the division's name engraved above them. Drawn knobs stand
-// off the panel and catch a ring of light; pushed ones sit flush and dark. Under each knob
-// a little tin plate carries its name, cut in and lit on one edge so it reads as engraved;
-// the reeds' names are cut in red, as builders colour them.
+// per division it serves, with the division's name engraved above them. Beside each knob a
+// little tin band carries its name, cut in and lit on one edge so it reads as engraved;
+// the reeds' names are cut in red, as builders colour them. Each knob stands in a dark
+// holder let into the panel: pushed, the face sits flush and dark; drawn, it stands off on
+// a stem, catches the light on top and casts a soft shadow on the panel below.
 function buildJamb(
   side: -1 | 1,
   groups: JambGroup[],
   handlers: OrganHandlers,
-): { group: SVGGElement; pegs: Map<string, PegRefs> } {
+): { group: SVGGElement; pegs: Map<string, PegRefs>; fit: Array<{ el: SVGTextElement; max: number }> } {
   const group = el('g', { class: 'jamb' });
   const o: Pt3 = [46 * side, -10, 14];
   const d1: Pt3 = [-0.55 * side, 0, -0.835];
@@ -488,14 +491,12 @@ function buildJamb(
   const along = (col: 0 | 1): number => (col === 0 ? 9 : 21);
   const quad = (a: Pt3, b: Pt3, c: Pt3, d: Pt3, fill: string): SVGPolygonElement =>
     el('polygon', { points: pts(proj(...a), proj(...b), proj(...c), proj(...d)), fill, filter: 'url(#woodOak)', stroke: 'rgba(0,0,0,.35)', 'stroke-width': 0.4 });
-  // The panel reaches 1.2 below the lowest knob of the grid: a nameplate hangs 4.1 below its
-  // knob and the lowest knob sits at 3.3, so without this the bottom plate would hang off the
-  // case edge. The inner border keeps its 1.5 inset from the new bottom too.
   group.append(
-    quad(at(0, -1.2), at(34, -1.2), at(34, 26), at(0, 26), '#57381a'),
-    quad(at(1.5, 0.3), at(32.5, 0.3), at(32.5, 24.5), at(1.5, 24.5), '#00000000'),
+    quad(at(0, 0), at(34, 0), at(34, 26), at(0, 26), '#57381a'),
+    quad(at(1.5, 1.5), at(32.5, 1.5), at(32.5, 24.5), at(1.5, 24.5), '#00000000'),
   );
   const pegs = new Map<string, PegRefs>();
+  const fit: Array<{ el: SVGTextElement; max: number }> = [];
   for (const g of groups) {
     const a = along(g.col);
     group.append(el('text', {
@@ -507,41 +508,77 @@ function buildJamb(
     const step = nRows > 7 ? (22.5 - 3.3) / (nRows - 1) : 3.2;
     g.stops.forEach(({ stop, letter }, i) => {
       const up = 22.5 - i * step;
-      const c = at(a, up);
-      const drawnC = at(a, up, 1.1);
-      const pushedC = at(a, up, -0.2);
-      const sp = proj(...c);
-      const rx = Math.hypot(proj(...at(a + 1.05, up))[0] - sp[0], proj(...at(a + 1.05, up))[1] - sp[1]);
-      const ry = Math.hypot(proj(...at(a, up + 1.05))[0] - sp[0], proj(...at(a, up + 1.05))[1] - sp[1]);
       const reed = stop.kind === 'reed';
-      // The nameplate: a tin rectangle on the panel, with the name twice — a dark cut and
-      // a light edge a hair below it, which is how engraving catches the light.
-      const plate = el('polygon', {
+      // The name band and the knob holder sit side by side on the panel: the band carries the
+      // engraved name, the holder carries the drawknob, and at any row pitch neither overlaps
+      // the other — stacked the old way, the knob of the row below sat on the name.
+      const band = el('polygon', {
         points: pts(
-          proj(...at(a - 4.6, up - 1.7, 0.12)), proj(...at(a + 4.6, up - 1.7, 0.12)),
-          proj(...at(a + 4.6, up - 4.1, 0.12)), proj(...at(a - 4.6, up - 4.1, 0.12)),
+          proj(...at(a - 5.6, up + 0.9, 0.12)), proj(...at(a + 1.6, up + 0.9, 0.12)),
+          proj(...at(a + 1.6, up - 0.9, 0.12)), proj(...at(a - 5.6, up - 0.9, 0.12)),
         ),
         fill: 'url(#tin)', stroke: '#4c4a42', 'stroke-width': 0.25,
       });
+      // The name twice — a dark cut and a light edge a hair above it, which is how engraving
+      // catches the light. Names wider than the band are condensed to it once the page can
+      // measure them (buildOrgan, after the jamb is in the document).
       const shine = el('text', {
-        transform: panelMatrix(at(a, up - 2.58, 0.16), ex, [0, -1, 0]),
-        'text-anchor': 'middle', 'font-size': 1.55, fill: 'rgba(255,255,255,.4)', 'font-family': 'Georgia, serif',
+        transform: panelMatrix(at(a - 2.0, up - 0.22, 0.16), ex, [0, -1, 0]),
+        'text-anchor': 'middle', 'font-size': 1.2, fill: 'rgba(255,255,255,.4)', 'font-family': 'Georgia, serif',
       }, stop.short);
       const engrave = el('text', {
-        transform: panelMatrix(at(a, up - 2.5, 0.16), ex, [0, -1, 0]),
-        'text-anchor': 'middle', 'font-size': 1.55, fill: reed ? '#7a1408' : '#241708', 'font-family': 'Georgia, serif',
+        transform: panelMatrix(at(a - 2.0, up - 0.3, 0.16), ex, [0, -1, 0]),
+        'text-anchor': 'middle', 'font-size': 1.2, fill: reed ? '#7a1408' : '#241708', 'font-family': 'Georgia, serif',
       }, stop.short);
-      const shadow = el('ellipse', { class: 'shadow', cx: proj(...at(a, up, 0.5))[0], cy: proj(...at(a, up, 0.5))[1], rx, ry, fill: 'rgba(0,0,0,.5)', opacity: 0 });
-      const knob = el('ellipse', { class: 'knob', cx: proj(...pushedC)[0], cy: proj(...pushedC)[1], rx, ry, fill: '#9d927c', stroke: '#3a2c18', 'stroke-width': 0.5 });
-      const ring = el('ellipse', { class: 'ring', cx: proj(...drawnC)[0], cy: proj(...drawnC)[1], rx: rx * 1.25, ry: ry * 1.25, fill: 'none', stroke: '#e2ab2f', 'stroke-width': 0.8, opacity: 0 });
-      const peg = el('g', { class: 'peg' }, plate, shine, engrave, shadow, knob, ring,
+      fit.push({ el: shine, max: 6.4 }, { el: engrave, max: 6.4 });
+      // The holder: a dark rose let into the panel, with the knob standing out of it along the
+      // panel's normal. Radii are measured at each knob's own distance, so the perspective
+      // grows the face as it comes towards the player.
+      const knobX = a + 3.4;
+      const sp = proj(...at(knobX, up, 0));
+      const rxU = Math.hypot(proj(...at(knobX + 1, up))[0] - sp[0], proj(...at(knobX + 1, up))[1] - sp[1]);
+      const ryU = Math.hypot(proj(...at(knobX, up + 1))[0] - sp[0], proj(...at(knobX, up + 1))[1] - sp[1]);
+      const rose = el('ellipse', { cx: sp[0], cy: sp[1], rx: rxU * 1.3, ry: ryU * 1.3, fill: '#2a1a0c', stroke: 'rgba(0,0,0,.55)', 'stroke-width': 0.3 });
+      const fd = proj(...at(knobX, up, 1.15));
+      const rxD = Math.hypot(proj(...at(knobX + 1, up, 1.15))[0] - fd[0], proj(...at(knobX + 1, up, 1.15))[1] - fd[1]);
+      const ryD = Math.hypot(proj(...at(knobX, up + 1, 1.15))[0] - fd[0], proj(...at(knobX, up + 1, 1.15))[1] - fd[1]);
+      const fp = proj(...at(knobX, up, -0.15));
+      const rxP = Math.hypot(proj(...at(knobX + 1, up, -0.15))[0] - fp[0], proj(...at(knobX + 1, up, -0.15))[1] - fp[1]);
+      const ryP = Math.hypot(proj(...at(knobX, up + 1, -0.15))[0] - fp[0], proj(...at(knobX, up + 1, -0.15))[1] - fp[1]);
+      // The stem: a little neck of wood between the rose and the drawn face, seen from the
+      // side the knob stands out.
+      const dx = fd[0] - sp[0];
+      const dy = fd[1] - sp[1];
+      const dl = Math.hypot(dx, dy) || 1;
+      const px = -dy / dl;
+      const py = dx / dl;
+      const w0 = rxU * 0.5;
+      const w1 = rxU * 0.4;
+      const stem = el('polygon', {
+        points: pts(
+          [sp[0] + px * w0, sp[1] + py * w0], [fd[0] + px * w1, fd[1] + py * w1],
+          [fd[0] - px * w1, fd[1] - py * w1], [sp[0] - px * w0, sp[1] - py * w0],
+        ),
+        fill: '#3a2c18', opacity: 0,
+      });
+      // The shadow the standing knob casts on the panel below it, soft-edged.
+      const sc = proj(...at(knobX, up - 1.15, 0.02));
+      const shadow = el('ellipse', { cx: sc[0], cy: sc[1], rx: rxU * 1.15, ry: ryU * 0.5, fill: 'rgba(0,0,0,.45)', filter: 'url(#knobSoft)', opacity: 0 });
+      const face = el('ellipse', { cx: fp[0], cy: fp[1], rx: rxP, ry: ryP, fill: 'url(#knobPushed)', stroke: '#3a2c18', 'stroke-width': 0.4 });
+      const glint = el('ellipse', { cx: fp[0] - rxP * 0.32, cy: fp[1] - ryP * 0.38, rx: rxP * 0.42, ry: ryP * 0.26, fill: 'rgba(255,255,255,.35)' });
+      const ring = el('ellipse', { cx: fd[0], cy: fd[1], rx: rxD * 1.3, ry: ryD * 1.3, fill: 'none', stroke: '#e2ab2f', 'stroke-width': 0.8, opacity: 0 });
+      const peg = el('g', { class: 'peg' }, band, shine, engrave, shadow, rose, stem, face, glint, ring,
         el('title', {}, `${DIV_NAMES[g.division]} — ${stop.name} — click, or key ${letter} in mode 4`));
       peg.addEventListener('click', () => handlers.onStopToggle(stop.id));
-      pegs.set(stop.id, { knob, ring, shadow, drawn: proj(...drawnC), pushed: proj(...pushedC) });
+      pegs.set(stop.id, {
+        face, glint, stem, shadow, ring,
+        drawn: { c: fd, rx: rxD, ry: ryD },
+        pushed: { c: fp, rx: rxP, ry: ryP },
+      });
       group.append(peg);
     });
   }
-  return { group, pegs };
+  return { group, pegs, fit };
 }
 
 export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI {
@@ -561,9 +598,16 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     grad('goldPipe', [[0, '#f4d98c'], [0.45, '#c99a35'], [1, '#8a6320']], false),
     grad('brass', [[0, '#e8bd5e'], [0.5, '#c1913a'], [1, '#8f6a1f']]),
     grad('tin', [[0, '#e8e8e6'], [0.5, '#bdbdb9'], [1, '#8f8f8b']], false),
+    // Drawknob faces: light from above, so a drawn face is lit ivory fading down and a pushed
+    // one is the same shape in shadow.
+    grad('knobDrawn', [[0, '#f7efdb'], [0.55, '#d9cdb2'], [1, '#94896f']]),
+    grad('knobPushed', [[0, '#a99c86'], [0.55, '#847965'], [1, '#554e3e']]),
     woodFilter('woodOak', '0.005 0.09', 7),
     woodFilter('woodDark', '0.008 0.13', 23),
   );
+  const soft = el('filter', { id: 'knobSoft', x: '-80%', y: '-80%', width: '260%', height: '260%' });
+  soft.append(el('feGaussianBlur', { stdDeviation: 0.9 }));
+  defs.append(soft);
   const bulbGlow = el('radialGradient', { id: 'bulbGlow', cx: 0.5, cy: 0.5, r: 0.5 });
   bulbGlow.append(
     el('stop', { offset: '0%', 'stop-color': 'rgba(255,190,110,0.55)' }),
@@ -573,8 +617,8 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
   defs.append(bulbGlow);
   svg.append(defs);
 
-  // Everything the player sees lives in `world`; its bounding box becomes the viewBox, so
-  // the console always fills the window edge to edge on a landscape page.
+  // Everything the player sees lives in `world`; its bounding box becomes the viewBox, so the
+  // whole console stays inside whatever window it is shown at.
   const world = el('g');
   svg.append(world);
   root.append(svg);
@@ -625,6 +669,15 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     { division: 'pedal', col: 1, stops: byDiv.get('pedal') ?? [] },
   ], handlers);
   world.append(left.group, right.group);
+  // Condense any engraving wider than its band so every name fits inside its plate. The text
+  // can only be measured now that the jambs are in the document.
+  for (const t of [...left.fit, ...right.fit]) {
+    const len = t.el.getComputedTextLength();
+    if (Number.isFinite(len) && len > t.max) {
+      t.el.setAttribute('textLength', String(t.max));
+      t.el.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+    }
+  }
   const pegs = new Map<string, PegRefs>([...left.pegs, ...right.pegs]);
 
   // The three manuals, back to front.
@@ -785,12 +838,19 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     setStop(id, drawn): void {
       const peg = pegs.get(id);
       if (peg === undefined) return;
-      const p = drawn ? peg.drawn : peg.pushed;
-      peg.knob.setAttribute('cx', String(p[0]));
-      peg.knob.setAttribute('cy', String(p[1]));
-      peg.knob.setAttribute('fill', drawn ? '#efe6d0' : '#9d927c');
+      const s = drawn ? peg.drawn : peg.pushed;
+      peg.face.setAttribute('cx', String(s.c[0]));
+      peg.face.setAttribute('cy', String(s.c[1]));
+      peg.face.setAttribute('rx', String(s.rx));
+      peg.face.setAttribute('ry', String(s.ry));
+      peg.face.setAttribute('fill', drawn ? 'url(#knobDrawn)' : 'url(#knobPushed)');
+      peg.glint.setAttribute('cx', String(s.c[0] - s.rx * 0.32));
+      peg.glint.setAttribute('cy', String(s.c[1] - s.ry * 0.38));
+      peg.glint.setAttribute('rx', String(s.rx * 0.42));
+      peg.glint.setAttribute('ry', String(s.ry * 0.26));
+      peg.stem.setAttribute('opacity', drawn ? '1' : '0');
+      peg.shadow.setAttribute('opacity', drawn ? '0.75' : '0');
       peg.ring.setAttribute('opacity', drawn ? '1' : '0');
-      peg.shadow.setAttribute('opacity', drawn ? '0.55' : '0');
       if (id === 'tremulant') tremLamp.classList.toggle('on', drawn);
     },
     setWind(w): void {
