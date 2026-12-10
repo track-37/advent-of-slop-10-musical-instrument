@@ -40,10 +40,14 @@ const help = document.createElement('div');
 help.className = 'help';
 help.innerHTML =
   '<b>0</b> pedals · <b>1</b>–<b>3</b> manuals · <b>4</b> stops &nbsp;—&nbsp; <b>A–Z</b> play the ' +
-  'selected keyboard · <b>Space</b> cymbel · <b>↑</b>/<b>↓</b> blower &nbsp;—&nbsp; the mouse plays ' +
-  'and pulls stops too.';
+  'selected keyboard · <b>Space</b> cymbel · <b>↑</b>/<b>↓</b> blower &nbsp;—&nbsp; mouse, touch and ' +
+  'keyboard all play and pull stops.';
 
-app.append(help, hint);
+const foot = document.createElement('div');
+foot.className = 'foot';
+foot.append(hint, help);
+
+app.append(foot);
 
 function wake(): void {
   engine.ensure();

@@ -144,12 +144,13 @@ const css = `
   #tremLamp { transition: fill .15s; }
   #tremLamp.on { fill: #e2ab2f; filter: drop-shadow(0 0 4px rgba(226, 171, 47, .9)); }
   #needle { transition: transform .12s; }
-  .help { position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px;
-    max-width: min(1020px, 96vw); text-align: center; font: 400 12px/1.6 system-ui, sans-serif;
+  .foot { position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    max-width: min(1020px, 96vw); }
+  .help { text-align: center; font: 400 12px/1.6 system-ui, sans-serif;
     color: #a89878; background: rgba(11, 9, 6, .78); border-radius: 8px; padding: 3px 14px; }
   .help b { color: #e2ab2f; font-weight: 600; }
-  #hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 52px;
-    font: 400 13px system-ui, sans-serif; color: #e2ab2f; background: rgba(11, 9, 6, .78);
+  #hint { font: 400 13px system-ui, sans-serif; color: #e2ab2f; background: rgba(11, 9, 6, .78);
     border-radius: 8px; padding: 3px 14px; animation: hintpulse 1.6s ease-in-out infinite; }
   #hint[hidden] { display: none; }
   @keyframes hintpulse { 50% { opacity: .4; } }
@@ -613,16 +614,19 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
 
   svg.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // The console's own bounding box becomes the viewBox, so the jambs reach the edges of a
-  // landscape window; a lamp from above and a vignette at the corners go on last, sized to
-  // whatever that box turned out to be.
+  // The console's own bounding box becomes the viewBox, and the svg fits it to whatever
+  // window it is in: on a landscape page the jambs reach the left and right edges, on a
+  // portrait page the whole console stays inside with room to breathe, and at any size
+  // between the two nothing is out of reach. A lamp from above and a vignette at the
+  // corners cover the console's box.
   const bb = world.getBBox();
   const m = 6;
-  const vb: Pt = [bb.x - m, bb.y - m];
-  const vw = bb.width + 2 * m;
-  const vh = bb.height + 2 * m;
-  svg.setAttribute('viewBox', `${vb[0].toFixed(1)} ${vb[1].toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`);
-
+  const fx = bb.x - m;
+  const fy = bb.y - m;
+  const fw = bb.width + 2 * m;
+  const fh = bb.height + 2 * m;
+  svg.setAttribute('viewBox', `${fx.toFixed(1)} ${fy.toFixed(1)} ${fw.toFixed(1)} ${fh.toFixed(1)}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   const lamp = el('radialGradient', { id: 'lamp', cx: 0.5, cy: 0.5, r: 0.5 });
   lamp.append(
     el('stop', { offset: '0%', 'stop-color': 'rgba(255,214,140,0.12)' }),
@@ -634,10 +638,9 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     el('stop', { offset: '100%', 'stop-color': 'rgba(0,0,0,0.42)' }),
   );
   defs.append(lamp, vig);
-  svg.append(
-    el('rect', { x: vb[0], y: vb[1], width: vw, height: vh, fill: 'url(#lamp)', 'pointer-events': 'none' }),
-    el('rect', { x: vb[0], y: vb[1], width: vw, height: vh, fill: 'url(#vignette)', 'pointer-events': 'none' }),
-  );
+  for (const fill of ['url(#lamp)', 'url(#vignette)']) {
+    svg.append(el('rect', { x: fx.toFixed(1), y: fy.toFixed(1), width: fw.toFixed(1), height: fh.toFixed(1), fill, 'pointer-events': 'none' }));
+  }
 
   const boardGroups: Record<string, SVGGElement> = {
     pedal: pedals.group,

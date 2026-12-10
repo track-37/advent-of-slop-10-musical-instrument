@@ -19,6 +19,9 @@ Play it: <https://track-37.github.io/advent-of-slop-10-musical-instrument/>
   cannot speak at all. The organ opens at half wind.
 - The mouse and touch play anywhere: press any key, click any knob, plate or the CYMBEL
   button, whatever mode is showing.
+- Any window works: the console's bounding box is the viewBox, so on a landscape page the
+  jambs reach the page edges, on a portrait phone the whole console fits inside, and at
+  every size in between nothing is out of reach.
 
 ## Stops
 
