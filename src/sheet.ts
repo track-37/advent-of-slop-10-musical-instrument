@@ -1,8 +1,9 @@
-// A static memory sheet for the organ: Jingle Bells on treble staves, one system per
-// phrase group — the verse, then the chorus with its two endings — and the keyboard
-// letter printed under every notehead, so the tune can be played by typing the letters
-// it shows. Paper, ink and no motion: nothing here animates, makes a sound or answers
-// a click. The letters follow the console's chromatic keyboard, A = C4 upwards.
+// A static memory sheet for the organ: the chorus of Jingle Bells on one treble staff,
+// with the keyboard letter printed under every notehead so the tune can be played by
+// typing. The chorus is written once with a repeat and its two endings — hey! on G the
+// first time, the way down to C the second — which is all the space it needs. Paper,
+// ink and no motion: nothing here animates, makes a sound or answers a click. The
+// letters follow the console's chromatic keyboard, A = C4 upwards.
 
 const C4 = 60;
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
@@ -14,50 +15,34 @@ interface Note {
 
 const q = (midi: number, beats = 1): Note => ({ midi, beats });
 
-// The verse, as the letter-name editions print it: four-note groups and the runs that
-// follow them, G4 down to C4 and up to B4.
-const VERSE: Note[] = [
-  q(67), q(64), q(62), q(60),
-  q(67), q(67), q(67), q(67),
-  q(64), q(62), q(60),
-  q(69), q(69), q(65), q(64), q(62),
-  q(71), q(67), q(67), q(65), q(62),
-  q(64), q(67), q(64), q(62), q(60),
-  q(67), q(67), q(64), q(62), q(60),
-  q(69), q(69), q(69), q(65), q(64), q(62),
-  q(67), q(67), q(67), q(67),
-  q(69), q(67), q(65), q(62), q(60),
-];
-
-// The chorus as everyone knows it: repeated Es, the dotted quarter and eighth in
-// "jingle all the way" and in "one-horse", and the two different ends — hey! on G,
-// then the way down to C.
-const CHORUS_A: Note[] = [
+// Bars 1–6, the chorus as every source prints it: the repeated Es, the run up to G and
+// back down to C, the dotted F in "one-horse", and the run of Es under "open sleigh".
+const CHORUS: Note[] = [
   q(64), q(64), q(64, 2),
   q(64), q(64), q(64, 2),
   q(64), q(67), q(60, 1.5), q(62, 0.5),
   q(64, 4),
   q(65), q(65), q(65, 1.5), q(65, 0.5),
   q(65), q(64), q(64), q(64, 0.5), q(64, 0.5),
+];
+// First ending, bars 7–8: "…open sleigh, hey!" — the long-short pair and the leap to G.
+const ENDING_1: Note[] = [
   q(64), q(62), q(62), q(64),
   q(62, 2), q(67, 2),
 ];
-const CHORUS_B: Note[] = [...CHORUS_A.slice(0, 24), q(67), q(67), q(65), q(62), q(60, 4)];
-
-const SYSTEMS: Array<{ label: string; notes: Note[] }> = [
-  { label: 'Verse', notes: VERSE },
-  { label: 'Chorus, first ending', notes: CHORUS_A },
-  { label: 'Chorus, second ending', notes: CHORUS_B },
+// Second ending, bars 15–16: the way down, G G F D to the long C.
+const ENDING_2: Note[] = [
+  q(67), q(67), q(65), q(62),
+  q(60, 4),
 ];
 
 // The scene's units are centimetres; the sheet's are paper points. One staff step is
-// LINE, a beat is SLOT, and the bottom line of a staff sits at the system's base.
+// LINE, a beat is SLOT, and the bottom line of the staff sits at the system's base.
 const LINE = 8;
 const SLOT = 15;
 const LEFT = 8;
 const CLEF_W = 30;
 const SIG_W = 20;
-const SYS_H = 72;
 const NOTE_RX = 4.4;
 const NOTE_RY = 3.3;
 
@@ -95,7 +80,7 @@ export function buildSheetCard(): HTMLDivElement {
   head.className = 'head';
   const title = document.createElement('span');
   title.className = 't';
-  title.textContent = 'Jingle Bells';
+  title.textContent = 'Jingle Bells — chorus';
   const sub = document.createElement('span');
   sub.className = 's';
   sub.textContent = 'the letter under each note is the key to type';
@@ -103,32 +88,34 @@ export function buildSheetCard(): HTMLDivElement {
   card.append(head);
 
   const beatsOf = (notes: Note[]): number => notes.reduce((n, x) => n + x.beats, 0);
-  const width = Math.max(...SYSTEMS.map((s) => LEFT + CLEF_W + SIG_W + beatsOf(s.notes) * SLOT + 10));
-  const height = SYSTEMS.length * SYS_H + 6;
-  const svg = el('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'Jingle Bells on a treble staff, with the keyboard letter under every note' });
+  const width = LEFT + CLEF_W + SIG_W + (beatsOf(CHORUS) + beatsOf(ENDING_1) + beatsOf(ENDING_2)) * SLOT + 16;
+  const height = 16 + 4 * LINE + 34;
+  const top = 16; // y of the top staff line; the headroom above carries the ending brackets
+  const base = top + 4 * LINE; // y of the bottom staff line (E4)
+  const svg = el('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'The chorus of Jingle Bells on a treble staff, with the keyboard letter under every note' });
 
-  SYSTEMS.forEach((system, si) => {
-    const top = si * SYS_H + 6; // y of the top staff line
-    const base = top + 4 * LINE; // y of the bottom staff line (E4)
-    const g = el('g', {});
-    for (let l = 0; l < 5; l += 1) {
-      g.append(el('line', { x1: LEFT, y1: top + l * LINE, x2: width - 6, y2: top + l * LINE, stroke: INK, 'stroke-width': 0.7, opacity: 0.75 }));
-    }
-    g.append(el('path', { d: CLEF, transform: `translate(${LEFT + 2}, ${top})`, fill: 'none', stroke: INK, 'stroke-width': 1.5, 'stroke-linecap': 'round' }));
-    g.append(el('text', { x: LEFT + CLEF_W + 4, y: top + 12, 'font-family': 'Georgia, serif', 'font-size': 13, 'font-weight': 700, fill: INK }, '4'));
-    g.append(el('text', { x: LEFT + CLEF_W + 4, y: top + 26, 'font-family': 'Georgia, serif', 'font-size': 13, 'font-weight': 700, fill: INK }, '4'));
+  const g = el('g', {});
+  for (let l = 0; l < 5; l += 1) {
+    g.append(el('line', { x1: LEFT, y1: top + l * LINE, x2: width - 6, y2: top + l * LINE, stroke: INK, 'stroke-width': 0.7, opacity: 0.75 }));
+  }
+  g.append(el('path', { d: CLEF, transform: `translate(${LEFT + 2}, ${top})`, fill: 'none', stroke: INK, 'stroke-width': 1.5, 'stroke-linecap': 'round' }));
+  g.append(el('text', { x: LEFT + CLEF_W + 4, y: top + 12, 'font-family': 'Georgia, serif', 'font-size': 13, 'font-weight': 700, fill: INK }, '4'));
+  g.append(el('text', { x: LEFT + CLEF_W + 4, y: top + 26, 'font-family': 'Georgia, serif', 'font-size': 13, 'font-weight': 700, fill: INK }, '4'));
 
-    let x = LEFT + CLEF_W + SIG_W;
+  // Lay the notes out in three runs — the repeated body, then the two endings — and
+  // return where each run began and ended.
+  const barline = (x: number): void => {
+    g.append(el('line', { x1: x, y1: top, x2: x, y2: base, stroke: INK, 'stroke-width': 0.9, opacity: 0.8 }));
+  };
+  const run = (notes: Note[], from: number): { start: number; end: number } => {
+    let x = from;
     let inBar = 0;
-    const barAt = (bx: number): void => {
-      g.append(el('line', { x1: bx, y1: top, x2: bx, y2: base, stroke: INK, 'stroke-width': 0.9, opacity: 0.8 }));
-    };
-    for (const n of system.notes) {
+    for (const n of notes) {
       const cx = x + (n.beats * SLOT) / 2;
       const cy = base - (stepOf(n.midi) - 2) * (LINE / 2);
       const hollow = n.beats >= 2;
       if (stepOf(n.midi) <= 0) {
-        // C4 and below: a ledger line under the staff.
+        // C4: a ledger line under the staff.
         g.append(el('line', { x1: cx - 6, y1: cy, x2: cx + 6, y2: cy, stroke: INK, 'stroke-width': 0.9 }));
       }
       g.append(el('ellipse', {
@@ -144,18 +131,38 @@ export function buildSheetCard(): HTMLDivElement {
       x += n.beats * SLOT;
       inBar += n.beats;
       if (inBar >= 4) {
-        barAt(x);
+        barline(x);
         inBar = 0;
       }
     }
-    if (inBar > 0) barAt(x);
-    if (si === SYSTEMS.length - 1) {
-      g.append(el('line', { x1: x + 3, y1: top, x2: x + 3, y2: base, stroke: INK, 'stroke-width': 0.9, opacity: 0.8 }));
-      g.append(el('line', { x1: x + 6, y1: top, x2: x + 6, y2: base, stroke: INK, 'stroke-width': 2.4 }));
-    }
-    svg.append(g);
-  });
+    return { start: from, end: x };
+  };
 
+  const body = run(CHORUS, LEFT + CLEF_W + SIG_W);
+  // The repeat sign: a barline with its two dots in the spaces around the middle line.
+  barline(body.end);
+  for (const dy of [LINE * 1.5, LINE * 2.5]) {
+    g.append(el('circle', { cx: body.end - 5, cy: top + dy, r: 1.7, fill: INK }));
+  }
+  const end1 = run(ENDING_1, body.end + 4);
+  const end2 = run(ENDING_2, end1.end + 4);
+
+  // Ending brackets above the staff: a horizontal rule over each ending with a drop at
+  // its left, numbered 1. and 2.
+  const bracket = (from: number, to: number, label: string): void => {
+    const y = top - 8;
+    g.append(el('line', { x1: from, y1: y, x2: to, y2: y, stroke: INK, 'stroke-width': 1 }));
+    g.append(el('line', { x1: from, y1: y, x2: from, y2: top - 1, stroke: INK, 'stroke-width': 1 }));
+    g.append(el('text', { x: from + 3, y: y - 3, 'font-family': 'Georgia, serif', 'font-size': 9, fill: INK }, label));
+  };
+  bracket(end1.start, end1.end, '1.');
+  bracket(end2.start, end2.end, '2.');
+
+  // The final double bar.
+  g.append(el('line', { x1: end2.end + 3, y1: top, x2: end2.end + 3, y2: base, stroke: INK, 'stroke-width': 0.9, opacity: 0.8 }));
+  g.append(el('line', { x1: end2.end + 6, y1: top, x2: end2.end + 6, y2: base, stroke: INK, 'stroke-width': 2.4 }));
+
+  svg.append(g);
   card.append(svg);
   return card;
 }
