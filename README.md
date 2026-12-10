@@ -14,6 +14,9 @@ Play it: <https://track-37.github.io/advent-of-slop-10-musical-instrument/>
   pedals; a key sounds while it is held, like a real pipe.
 - In mode `4`, `A`–`Z` draw and push the twenty-six stop knobs, left jamb first; drawn
   knobs stand off the jamb with a ring of light, pushed ones sit flush.
+- Each manual commands its own division: I the Great, II the Swell, III the Choir, and the
+  pedals the Pedal — a key sounds only the stops drawn in that division, as on a real
+  console, so the same key on two manuals is two different rooms.
 - `Space` is the cymbal; `↑` / `↓` move the blower — wind sets the volume (three times as
   loud at full wind as at half), the brightness, and below a whisper of wind the organ
   cannot speak at all. The organ opens at half wind.
@@ -31,7 +34,11 @@ Super Octave 2′, Cornet V, Tierce 1⅗′, Larigot 1⅓′, Sifflöte 1′, Mi
 Trumpet 8′, Clarion 4′, Posaune 16′, Vox Humana 8′, Vox Celeste 8′, Unda Maris 8′,
 Tremulant, Campane, Subprincipal 16′ and Zimbel III. Under each knob a little tin nameplate
 with its name cut into it and lit on one edge so it reads as engraved; the reeds are cut in
-red, as builders colour them. Principal, Gedackt and Octave are drawn when the page arrives.
+red, as builders colour them. The columns are grouped by division — Great and Swell on the
+left jamb, Choir and Pedal on the right — and the Tremulant stands outside the divisions,
+pulsing the whole wind. The organ arrives with Principal and Octave drawn in the Great,
+Gedackt and Vox Celeste in the Swell, Spitzflöte and Vox Humana in the Choir, and the
+Bourdon in the Pedal.
 
 ## How the sound is made
 

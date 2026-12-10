@@ -8,7 +8,7 @@
 // blower, because real organs grow bright as the wind comes up.
 
 import type { Stop } from './stops';
-import { STOPS } from './stops';
+import { DIV_OF_BOARD, DEFAULT_REG, STOPS } from './stops';
 
 const NOTE_LEVEL = 0.16; // one drawn rank under one note
 const MAX_NOTES = 18; // simultaneous notes before the oldest is released
@@ -55,7 +55,13 @@ export class OrganEngine {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
   private waves = new Map<string, PeriodicWave>();
-  private drawn = new Set<string>(['principal', 'gedackt', 'octave']);
+  // Each division keeps its own drawn stops, as on a real console: a key sounds only the
+  // chorus of the division its keyboard commands.
+  private drawnByDiv = new Map<string, Set<string>>(
+    Object.entries(DEFAULT_REG).map(([div, ids]) => [div, new Set(ids)]),
+  );
+  // The tremulant is not a division's voice but a pulsing of the wind itself.
+  private tremOn = false;
   private active = new Map<string, ActiveNote>();
   private wind = 0.5;
 
@@ -79,18 +85,27 @@ export class OrganEngine {
   }
 
   isDrawn(id: string): boolean {
-    return this.drawn.has(id);
+    if (id === 'tremulant') return this.tremOn;
+    const stop = STOPS.find((s) => s.id === id);
+    return stop !== undefined && (this.drawnByDiv.get(stop.division)?.has(id) ?? false);
   }
 
-  /** Draws a stop in or pushes it out; returns whether it is drawn now. */
+  /** Draws a stop in or pushes it out, in its own division; returns whether it is drawn. */
   toggleStop(id: string): boolean {
-    if (this.drawn.has(id)) this.drawn.delete(id);
-    else this.drawn.add(id);
-    const on = this.drawn.has(id);
-    if (id === 'tremulant' && this.ctx !== null) {
-      this.tremDepth?.gain.setTargetAtTime(on ? 0.3 : 0, this.ctx.currentTime, 0.05);
+    if (id === 'tremulant') {
+      this.tremOn = !this.tremOn;
+      if (this.ctx !== null) {
+        this.tremDepth?.gain.setTargetAtTime(this.tremOn ? 0.3 : 0, this.ctx.currentTime, 0.05);
+      }
+      return this.tremOn;
     }
-    return on;
+    const stop = STOPS.find((s) => s.id === id);
+    if (stop === undefined) return false;
+    const set = this.drawnByDiv.get(stop.division);
+    if (set === undefined) return false;
+    if (set.has(id)) set.delete(id);
+    else set.add(id);
+    return set.has(id);
   }
 
   setWind(w: number): void {
@@ -257,8 +272,10 @@ export class OrganEngine {
     const f0 = 440 * Math.pow(2, (midi - 69) / 12);
     const voices: Voice[] = [];
     let bellEnd = 0;
+    // Only the division this keyboard commands sounds; the rest of the organ keeps quiet.
+    const drawn = this.drawnByDiv.get(DIV_OF_BOARD[board] ?? 'great');
     for (const stop of STOPS) {
-      if (!this.drawn.has(stop.id) || stop.kind === 'effect') continue;
+      if (stop.kind === 'effect' || drawn === undefined || !drawn.has(stop.id)) continue;
       if (stop.kind === 'bell') {
         const v = this.bellVoice(stop, f0, t);
         voices.push(v);

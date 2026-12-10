@@ -11,8 +11,8 @@
 // with preserveAspectRatio slice: on a landscape page the jambs reach the left and right
 // edges, and the crop falls where the case is plainest.
 
-import { STOPS } from './stops';
-import type { Stop } from './stops';
+import { DIV_NAMES, STOPS } from './stops';
+import type { Division, Stop } from './stops';
 
 export type Board = 'pedal' | 'm1' | 'm2' | 'm3';
 
@@ -380,13 +380,24 @@ function wireNotes(group: SVGGElement, board: Board, handlers: OrganHandlers): v
   });
 }
 
-// A stop jamb: an oak panel angled towards the player, carrying two columns of drawknobs.
-// Drawn knobs stand off the panel and catch a ring of light; pushed ones sit flush and
-// dark. Under each knob a little tin plate carries its name, cut in and lit on one edge so
-// it reads as engraved; the reeds' names are cut in red, as builders colour them.
+const DIV_COLOR: Record<Division, string> = {
+  great: '#e2ab2f', swell: '#8fb4d9', choir: '#9fc98f', pedal: '#d98f7f',
+};
+
+interface JambGroup {
+  division: Division;
+  col: 0 | 1;
+  stops: Array<{ stop: Stop; letter: string }>;
+}
+
+// A stop jamb: an oak panel angled towards the player, carrying one column of drawknobs
+// per division it serves, with the division's name engraved above them. Drawn knobs stand
+// off the panel and catch a ring of light; pushed ones sit flush and dark. Under each knob
+// a little tin plate carries its name, cut in and lit on one edge so it reads as engraved;
+// the reeds' names are cut in red, as builders colour them.
 function buildJamb(
   side: -1 | 1,
-  stops: Stop[],
+  groups: JambGroup[],
   handlers: OrganHandlers,
 ): { group: SVGGElement; pegs: Map<string, PegRefs> } {
   const group = el('g', { class: 'jamb' });
@@ -401,6 +412,7 @@ function buildJamb(
     o[1] + up,
     o[2] + d1[2] * along + n[2] * out,
   ];
+  const along = (col: 0 | 1): number => (col === 0 ? 9 : 21);
   const quad = (a: Pt3, b: Pt3, c: Pt3, d: Pt3, fill: string): SVGPolygonElement =>
     el('polygon', { points: pts(proj(...a), proj(...b), proj(...c), proj(...d)), fill, filter: 'url(#woodOak)', stroke: 'rgba(0,0,0,.35)', 'stroke-width': 0.4 });
   group.append(
@@ -408,46 +420,51 @@ function buildJamb(
     quad(at(1.5, 1.5), at(32.5, 1.5), at(32.5, 24.5), at(1.5, 24.5), '#00000000'),
   );
   const pegs = new Map<string, PegRefs>();
-  stops.forEach((stop, k) => {
-    const col = k < 7 ? 0 : 1;
-    const row = k < 7 ? k : k - 7;
-    const along = col === 0 ? 9 : 21;
-    const up = 22.5 - row * 3.2;
-    const c = at(along, up);
-    const drawnC = at(along, up, 1.1);
-    const pushedC = at(along, up, -0.2);
-    const sp = proj(...c);
-    const rx = Math.hypot(proj(...at(along + 1.05, up))[0] - sp[0], proj(...at(along + 1.05, up))[1] - sp[1]);
-    const ry = Math.hypot(proj(...at(along, up + 1.05))[0] - sp[0], proj(...at(along, up + 1.05))[1] - sp[1]);
-    const reed = stop.kind === 'reed';
-    // The nameplate: a tin rectangle on the panel, with the name twice — a highlight a
-    // hair below and the dark cut above it, which is how engraving catches the light.
-    const plate = el('polygon', {
-      points: pts(
-        proj(...at(along - 4.6, up - 1.7, 0.12)), proj(...at(along + 4.6, up - 1.7, 0.12)),
-        proj(...at(along + 4.6, up - 4.1, 0.12)), proj(...at(along - 4.6, up - 4.1, 0.12)),
-      ),
-      fill: 'url(#tin)', stroke: '#4c4a42', 'stroke-width': 0.25,
+  for (const g of groups) {
+    const a = along(g.col);
+    group.append(el('text', {
+      transform: panelMatrix(at(a, 25.8, 0.1), ex, [0, -1, 0]),
+      'text-anchor': 'middle', 'font-size': 1.4, fill: DIV_COLOR[g.division],
+      'font-family': 'Georgia, serif', 'letter-spacing': 0.3,
+    }, DIV_NAMES[g.division].toUpperCase()));
+    const nRows = g.stops.length;
+    const step = nRows > 7 ? (22.5 - 3.3) / (nRows - 1) : 3.2;
+    g.stops.forEach(({ stop, letter }, i) => {
+      const up = 22.5 - i * step;
+      const c = at(a, up);
+      const drawnC = at(a, up, 1.1);
+      const pushedC = at(a, up, -0.2);
+      const sp = proj(...c);
+      const rx = Math.hypot(proj(...at(a + 1.05, up))[0] - sp[0], proj(...at(a + 1.05, up))[1] - sp[1]);
+      const ry = Math.hypot(proj(...at(a, up + 1.05))[0] - sp[0], proj(...at(a, up + 1.05))[1] - sp[1]);
+      const reed = stop.kind === 'reed';
+      // The nameplate: a tin rectangle on the panel, with the name twice — a dark cut and
+      // a light edge a hair below it, which is how engraving catches the light.
+      const plate = el('polygon', {
+        points: pts(
+          proj(...at(a - 4.6, up - 1.7, 0.12)), proj(...at(a + 4.6, up - 1.7, 0.12)),
+          proj(...at(a + 4.6, up - 4.1, 0.12)), proj(...at(a - 4.6, up - 4.1, 0.12)),
+        ),
+        fill: 'url(#tin)', stroke: '#4c4a42', 'stroke-width': 0.25,
+      });
+      const shine = el('text', {
+        transform: panelMatrix(at(a, up - 2.58, 0.16), ex, [0, -1, 0]),
+        'text-anchor': 'middle', 'font-size': 1.55, fill: 'rgba(255,255,255,.4)', 'font-family': 'Georgia, serif',
+      }, stop.short);
+      const engrave = el('text', {
+        transform: panelMatrix(at(a, up - 2.5, 0.16), ex, [0, -1, 0]),
+        'text-anchor': 'middle', 'font-size': 1.55, fill: reed ? '#7a1408' : '#241708', 'font-family': 'Georgia, serif',
+      }, stop.short);
+      const shadow = el('ellipse', { class: 'shadow', cx: proj(...at(a, up, 0.5))[0], cy: proj(...at(a, up, 0.5))[1], rx, ry, fill: 'rgba(0,0,0,.5)', opacity: 0 });
+      const knob = el('ellipse', { class: 'knob', cx: proj(...pushedC)[0], cy: proj(...pushedC)[1], rx, ry, fill: '#9d927c', stroke: '#3a2c18', 'stroke-width': 0.5 });
+      const ring = el('ellipse', { class: 'ring', cx: proj(...drawnC)[0], cy: proj(...drawnC)[1], rx: rx * 1.25, ry: ry * 1.25, fill: 'none', stroke: '#e2ab2f', 'stroke-width': 0.8, opacity: 0 });
+      const peg = el('g', { class: 'peg' }, plate, shine, engrave, shadow, knob, ring,
+        el('title', {}, `${DIV_NAMES[g.division]} — ${stop.name} — click, or key ${letter} in mode 4`));
+      peg.addEventListener('click', () => handlers.onStopToggle(stop.id));
+      pegs.set(stop.id, { knob, ring, shadow, drawn: proj(...drawnC), pushed: proj(...pushedC) });
+      group.append(peg);
     });
-    const matrix = panelMatrix(at(along, up - 2.5, 0.16), ex, [0, -1, 0]);
-    const cut = reed ? '#7a1408' : '#241708';
-    const shine = el('text', {
-      transform: panelMatrix(at(along, up - 2.58, 0.16), ex, [0, -1, 0]),
-      'text-anchor': 'middle', 'font-size': 1.55, fill: 'rgba(255,255,255,.4)', 'font-family': 'Georgia, serif',
-    }, stop.short);
-    const engrave = el('text', {
-      transform: matrix,
-      'text-anchor': 'middle', 'font-size': 1.55, fill: cut, 'font-family': 'Georgia, serif',
-    }, stop.short);
-    const shadow = el('ellipse', { class: 'shadow', cx: proj(...at(along, up, 0.5))[0], cy: proj(...at(along, up, 0.5))[1], rx, ry, fill: 'rgba(0,0,0,.5)', opacity: 0 });
-    const knob = el('ellipse', { class: 'knob', cx: proj(...pushedC)[0], cy: proj(...pushedC)[1], rx, ry, fill: '#9d927c', stroke: '#3a2c18', 'stroke-width': 0.5 });
-    const ring = el('ellipse', { class: 'ring', cx: proj(...drawnC)[0], cy: proj(...drawnC)[1], rx: rx * 1.25, ry: ry * 1.25, fill: 'none', stroke: '#e2ab2f', 'stroke-width': 0.8, opacity: 0 });
-    const peg = el('g', { class: 'peg' }, plate, shine, engrave, shadow, knob, ring,
-      el('title', {}, `${stop.name} — click, or key ${LETTERS[k]?.toUpperCase()} in mode 4`));
-    peg.addEventListener('click', () => handlers.onStopToggle(stop.id));
-    pegs.set(stop.id, { knob, ring, shadow, drawn: proj(...drawnC), pushed: proj(...pushedC) });
-    group.append(peg);
-  });
+  }
   return { group, pegs };
 }
 
@@ -508,9 +525,22 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     }),
   );
 
-  // Stop jambs, left then right, thirteen drawknobs each.
-  const left = buildJamb(-1, STOPS.slice(0, 13), handlers);
-  const right = buildJamb(1, STOPS.slice(13), handlers);
+  // Stop jambs, left then right: each column serves one division, thirteen-plus columns
+  // of drawknobs in all, grouped the way a builder groups them by division.
+  const byDiv = new Map<Division, Array<{ stop: Stop; letter: string }>>();
+  STOPS.forEach((stop, i) => {
+    const list = byDiv.get(stop.division) ?? [];
+    list.push({ stop, letter: LETTERS[i] ?? '' });
+    byDiv.set(stop.division, list);
+  });
+  const left = buildJamb(-1, [
+    { division: 'great', col: 0, stops: byDiv.get('great') ?? [] },
+    { division: 'swell', col: 1, stops: byDiv.get('swell') ?? [] },
+  ], handlers);
+  const right = buildJamb(1, [
+    { division: 'choir', col: 0, stops: byDiv.get('choir') ?? [] },
+    { division: 'pedal', col: 1, stops: byDiv.get('pedal') ?? [] },
+  ], handlers);
   world.append(left.group, right.group);
   const pegs = new Map<string, PegRefs>([...left.pegs, ...right.pegs]);
 
