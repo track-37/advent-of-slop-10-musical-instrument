@@ -1,9 +1,9 @@
 # Musical instrument — Advent of AI Slop, day 10
 
-A playable Baroque pipe organ in the browser: three manuals, a 26-key pedal board, a side
-board of stop pegs, a brass wind gauge, a shoe bellows that pumps on its own, and a cymbal
-just for fun. Every voice is synthesised live with the Web Audio API — no samples, no
-server, no dependencies.
+A playable Baroque pipe organ, drawn from the bench: three terraced manuals, the pedal
+board under them, and a jamb of drawknobs on each side angled towards the player, all in
+procedural oak with the grain generated on the fly. Every voice is synthesised live with
+the Web Audio API — no samples, no server, no dependencies.
 
 Play it: <https://track-37.github.io/advent-of-slop-10-musical-instrument/>
 
@@ -12,17 +12,22 @@ Play it: <https://track-37.github.io/advent-of-slop-10-musical-instrument/>
 - `0` pedal board, `1`–`3` manuals I–III, `4` stop picker.
 - `A`–`Z` play the selected keyboard chromatically from C — C4 on the manuals, C2 on the
   pedals; a key sounds while it is held, like a real pipe.
-- In mode `4`, `A`–`K` draw and push the stop pegs.
-- `Space` is the cymbal; `↑` / `↓` move the blower — wind sets the volume, the brightness
-  and how hard the bellows work, and below a whisper of wind the organ cannot speak at all.
-- The mouse and touch play anywhere: press any key, click any peg, plate or the CYMBEL
+- In mode `4`, `A`–`Z` draw and push the twenty-six stop knobs, left jamb first; drawn
+  knobs stand off the jamb with a ring of light, pushed ones sit flush.
+- `Space` is the cymbal; `↑` / `↓` move the blower — wind sets the volume (three times as
+  loud at full wind as at half), the brightness, and below a whisper of wind the organ
+  cannot speak at all. The organ opens at half wind.
+- The mouse and touch play anywhere: press any key, click any knob, plate or the CYMBEL
   button, whatever mode is showing.
 
 ## Stops
 
-Bourdon 16′, Principal 8′, Gedackt 8′, Octave 4′, Quinte 2⅔′, Super Octave 2′, Mixtur IV
-and Trumpet 8′ — the usual ranks — plus Celeste II′, a Tremulant and Campane (bells).
-Principal, Gedackt and Octave are drawn when the page arrives.
+Twenty-six of them, a letter each, across the two jambs: Bourdon 16′, Principal 8′,
+Gedackt 8′, Salicional 8′, Rohrflöte 8′, Octave 4′, Spitzflöte 4′, Quinte 5⅓′, Nazard 2⅔′,
+Super Octave 2′, Cornet V, Tierce 1⅗′, Larigot 1⅓′, Sifflöte 1′, Mixtur IV, Scharff IV,
+Trumpet 8′, Clarion 4′, Posaune 16′, Vox Humana 8′, Vox Celeste 8′, Unda Maris 8′,
+Tremulant, Campane, Subprincipal 16′ and Zimbel III — the reeds' engravings in red, as
+builders colour them. Principal, Gedackt and Octave are drawn when the page arrives.
 
 ## How the sound is made
 
@@ -32,9 +37,10 @@ bump on the seventh), folded by the browser into one `PeriodicWave` per rank, so
 rank costs a single oscillator. Pipes speak in 5–50 ms with no decay while held and fall
 away in a tenth of a second; flue pipes begin with a short heterochromatic chiff of filtered
 noise, reeds with a half-step pip and a tanh saturation whose lowpass follows the wind. The
-celeste is two ranks a few cents apart; the bells are inharmonic partials as separate
-sines with their own decays; the cymbal is noise through a filter sweep. Everything sits in
-a generated stone-room convolution reverb, behind a wind valve and a safety limiter.
+celeste is two ranks a few cents apart and the cornet five ranks under one key; the bells
+are inharmonic partials as separate sines with their own decays; the cymbal is noise
+through a filter sweep. Everything sits in a generated stone-room convolution reverb,
+behind a wind valve and a safety limiter.
 
 ## Sources
 
@@ -45,9 +51,9 @@ pictures or audio, and `public/preview.png` is a screenshot of the page itself.
 
 - Agent: [OpenCode](https://opencode.ai), in one session.
 - Model: Qwen 4 (`qwen4-35b`), provider `strata`.
-- Tokens, as of the final push of this entry: 68,386 in, 33,456 out, 69,562 reasoning,
-  4,022,782 read from cache. (Counted from the session log; the numbers kept moving while
-  this page was being written.)
+- Tokens, as of the final push of this entry: 111,494 in, 64,203 out, 122,031 reasoning,
+  15,346,766 read from cache. (Counted from the session log; the numbers kept moving while
+  this page was being rewritten.)
 - Research first: Pykett's trendline analysis of pipe spectra and Stratman's *Synthesizing
   Organ Sounds* for the stop profiles, chiff and reed attack; the usual noise-plus-filter
   recipes for the cymbal.

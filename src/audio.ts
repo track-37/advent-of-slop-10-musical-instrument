@@ -57,7 +57,7 @@ export class OrganEngine {
   private waves = new Map<string, PeriodicWave>();
   private drawn = new Set<string>(['principal', 'gedackt', 'octave']);
   private active = new Map<string, ActiveNote>();
-  private wind = 0.75;
+  private wind = 0.5;
 
   private noteBus: GainNode | null = null;
   private reedIn: BiquadFilterNode | null = null;
@@ -196,7 +196,9 @@ export class OrganEngine {
   private applyWind(): void {
     if (this.ctx === null) return;
     const t = this.ctx.currentTime;
-    const speaking = this.wind < WIND_GATE ? 0 : Math.pow(this.wind, 1.4);
+    // Three times as loud at full wind as the old curve gave at half: the headroom to
+    // actually sit at 100%, and a gentle 50% to open with.
+    const speaking = this.wind < WIND_GATE ? 0 : 3 * this.wind * this.wind;
     this.windGain?.gain.setTargetAtTime(speaking, t, 0.06);
     this.bedGain?.gain.setTargetAtTime(0.028 * this.wind * this.wind, t, 0.1);
     this.brightness?.frequency.setTargetAtTime(1600 + this.wind * 9500, t, 0.1);
@@ -224,14 +226,18 @@ export class OrganEngine {
   }
 
   private wave(stop: Stop): PeriodicWave {
-    const cached = this.waves.get(stop.id);
+    return this.waveOf(stop.id, stop.harmonics);
+  }
+
+  private waveOf(id: string, harmonics: number[]): PeriodicWave {
+    const cached = this.waves.get(id);
     if (cached !== undefined) return cached;
     const ctx = this.ctx as AudioContext;
-    const n = stop.harmonics.length;
+    const n = harmonics.length;
     const imag = new Float32Array(n);
-    for (let i = 1; i < n; i += 1) imag[i] = stop.harmonics[i] ?? 0;
+    for (let i = 1; i < n; i += 1) imag[i] = harmonics[i] ?? 0;
     const wave = new PeriodicWave(ctx, { real: new Float32Array(n), imag });
-    this.waves.set(stop.id, wave);
+    this.waves.set(id, wave);
     return wave;
   }
 
@@ -257,6 +263,10 @@ export class OrganEngine {
         const v = this.bellVoice(stop, f0, t);
         voices.push(v);
         bellEnd = Math.max(bellEnd, v.end ?? 0);
+        continue;
+      }
+      if (stop.kind === 'compound') {
+        voices.push(this.compoundVoice(stop, f0, t));
         continue;
       }
       const f = f0 * Math.pow(2, stop.shift / 12);
@@ -297,6 +307,32 @@ export class OrganEngine {
       v.gain.gain.linearRampToValueAtTime(0, now + v.release);
       for (const osc of v.oscs) osc.stop(now + v.release + 0.05);
     }
+  }
+
+  // Cornet and its like: several ranks under one key. Each rank is a simple flue voice at
+  // its own pitch, so the blend comes from the stops themselves rather than from one
+  // invented spectrum.
+  private compoundVoice(stop: Stop, f0: number, t: number): Voice {
+    const ctx = this.ctx as AudioContext;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + stop.attack);
+    gain.connect(this.noteBus as GainNode);
+    const wave = this.waveOf('compound', [0, 1, 0.3, 0.1]);
+    const oscs: OscillatorNode[] = [];
+    for (const [shift, amp] of stop.compound ?? []) {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(wave);
+      osc.frequency.value = f0 * Math.pow(2, shift / 12);
+      osc.detune.value = (Math.random() * 2 - 1) * 1.5;
+      const g = ctx.createGain();
+      g.gain.value = amp * stop.gain * NOTE_LEVEL;
+      osc.connect(g);
+      g.connect(gain);
+      osc.start(t);
+      oscs.push(osc);
+    }
+    return { oscs, gain, release: stop.release, bell: false };
   }
 
   private toneVoice(stop: Stop, f: number, t: number): Voice {

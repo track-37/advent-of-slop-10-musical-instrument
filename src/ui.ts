@@ -1,10 +1,13 @@
-// The organ, drawn as one SVG: a Baroque case with gilded pipes on green velvet, three
-// manuals, a radial pedal board, a stop jamb of pegs on the left, the cymbal button and
-// the wind gauge on the right, and a shoe bellows pumping on the floor. Everything is
-// built from code — no pictures — and every key, peg and plate answers to both the
-// keyboard and the mouse.
+// The organ console, seen from the bench: three terraced manuals, the pedal board below,
+// and a stop jamb of drawknobs on each side, angled towards the player the way real
+// consoles terrace them. There is no camera here — the scene is defined in centimetres and
+// projected through a pinhole (`proj`), so the manuals converge the way they do in a
+// photograph, the black keys stand up off the whites, and a drawn knob stands off its
+// jamb. The wood is procedural: feTurbulence stretched along the grain, desaturated and
+// multiplied into the oak, which is the standard recipe for grain without a single image.
 
 import { STOPS } from './stops';
+import type { Stop } from './stops';
 
 export type Board = 'pedal' | 'm1' | 'm2' | 'm3';
 
@@ -22,7 +25,6 @@ export interface OrganUI {
   setStop(id: string, drawn: boolean): void;
   setWind(w: number): void;
   setSoundingPcs(pcs: Set<number>): void;
-  setBellows(px: number): void;
   pulseCymbal(): void;
 }
 
@@ -33,6 +35,43 @@ const BLACK = [1, 3, 6, 8, 10];
 const BASE: Record<Board, number> = { pedal: 36, m1: 60, m2: 60, m3: 60 };
 
 const noteName = (midi: number): string => `${NAMES[midi % 12] ?? ''}${Math.floor(midi / 12) - 1}`;
+
+// The camera: a head's height above the keys, a bench's distance back, tilted down at the
+// manuals. Everything else in the file is centimetres going through this.
+const PHI = 0.33;
+const H = 40;
+const ZC = 150;
+const FOC = 1200;
+const CX = 600;
+const CY = 314;
+const CP = Math.cos(PHI);
+const SP = Math.sin(PHI);
+
+type Pt = [number, number];
+
+function proj(x: number, y: number, z: number): Pt {
+  const depth = (H - y) * SP + (ZC - z) * CP;
+  const yc = (y - H) * CP - (z - ZC) * SP;
+  const k = FOC / depth;
+  return [CX + x * k, CY - yc * k];
+}
+
+const pts = (...ps: Pt[]): string => ps.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+
+// An affine map from a panel's own centimetre grid to the screen, so engravings lie on
+// the plane they are carved into.
+function panelMatrix(o: Pt3, ex: Pt3, ey: Pt3): string {
+  const s0 = proj(...o);
+  const sx = proj(o[0] + ex[0], o[1] + ex[1], o[2] + ex[2]);
+  const sy = proj(o[0] + ey[0], o[1] + ey[1], o[2] + ey[2]);
+  const a = (sx[0] - s0[0]) / Math.hypot(ex[0], ex[1], ex[2]);
+  const b = (sx[1] - s0[1]) / Math.hypot(ex[0], ex[1], ex[2]);
+  const c = (sy[0] - s0[0]) / Math.hypot(ey[0], ey[1], ey[2]);
+  const d = (sy[1] - s0[1]) / Math.hypot(ey[0], ey[1], ey[2]);
+  return `matrix(${a.toFixed(4)} ${b.toFixed(4)} ${c.toFixed(4)} ${d.toFixed(4)} ${s0[0].toFixed(1)} ${s0[1].toFixed(1)})`;
+}
+
+type Pt3 = [number, number, number];
 
 function el<K extends keyof SVGElementTagNameMap>(
   tag: K,
@@ -51,28 +90,41 @@ function grad(id: string, stops: [number, string][], vertical = true): SVGElemen
   return g;
 }
 
+// Oak: fractal noise stretched along one axis (that is what makes noise read as grain),
+// taken to grey, lifted into the 0.65..1.15 range, and multiplied into the board colour.
+function woodFilter(id: string, bf: string, seed: number): SVGElement {
+  const f = el('filter', { id, x: '-10%', y: '-10%', width: '120%', height: '120%', 'color-interpolation-filters': 'sRGB' });
+  f.append(
+    el('feTurbulence', { type: 'fractalNoise', baseFrequency: bf, numOctaves: 4, seed, result: 'n' }),
+    el('feColorMatrix', { in: 'n', type: 'saturate', values: 0, result: 'g' }),
+  );
+  const transfer = el('feComponentTransfer', { in: 'g', result: 't' });
+  const fns: Array<keyof SVGElementTagNameMap> = ['feFuncR', 'feFuncG', 'feFuncB'];
+  for (const fn of fns) transfer.append(el(fn, { type: 'linear', slope: 0.8, intercept: 0.5 }));
+  f.append(
+    transfer,
+    el('feBlend', { in: 'SourceGraphic', in2: 't', mode: 'multiply', result: 'm' }),
+    el('feComposite', { in: 'm', in2: 'SourceAlpha', operator: 'in' }),
+  );
+  return f;
+}
+
 const css = `
   body { margin: 0; background: #0b0906; color: #d8c9a8; font-family: Georgia, 'Times New Roman', serif; }
-  #app { display: flex; flex-direction: column; align-items: center; padding: 10px 12px 26px; }
+  #app { display: flex; flex-direction: column; align-items: center; padding: 6px 10px 18px; }
   svg.organ { display: block; user-select: none; -webkit-user-select: none; touch-action: manipulation;
-    /* Fit the whole organ in the window, whatever the window is: no scrolling mid-performance. */
-    width: min(100%, 1200px, calc((100vh - 96px) * 1.3953)); height: auto; margin: 0 auto; }
+    width: min(100%, 1200px, calc((100vh - 84px) * 1.6216)); height: auto; margin: 0 auto; }
   .organ text { pointer-events: none; }
   .key { cursor: pointer; transition: filter .07s; }
-  .key:hover { filter: brightness(1.13); }
-  .key.down { transform: translateY(2px); filter: brightness(.78); }
+  .key:hover { filter: brightness(1.14); }
+  .key.down { filter: brightness(.78); }
   .board { transition: opacity .2s, filter .2s; }
-  .board.dim { opacity: .55; }
-  .board.active { filter: drop-shadow(0 0 6px rgba(226, 171, 47, .35)); }
+  .board.dim { opacity: .6; }
+  .board.active { filter: drop-shadow(0 0 7px rgba(226, 171, 47, .4)); }
   .jamb { transition: filter .2s; }
-  .jamb.active { filter: drop-shadow(0 0 8px rgba(226, 171, 47, .5)); }
+  .jamb.active { filter: drop-shadow(0 0 9px rgba(226, 171, 47, .55)); }
   .peg { cursor: pointer; }
-  .peg .knob, .peg .ring, .peg .plate-label { transition: transform .15s, opacity .15s, fill .15s; }
-  .peg .knob { transform: translateX(0); }
-  .peg.drawn .knob { transform: translateX(4px); }
-  .peg .ring { opacity: 0; }
-  .peg.drawn .ring { opacity: 1; }
-  .peg.drawn .plate-label { fill: #e2ab2f; }
+  .peg .knob, .peg .ring, .peg .label { transition: opacity .15s; }
   .plate { cursor: pointer; }
   .plate rect, .plate text { transition: fill .15s; }
   .plate.active { filter: drop-shadow(0 0 5px rgba(226, 171, 47, .45)); }
@@ -82,71 +134,151 @@ const css = `
   .cymbalbtn.hit { animation: cympulse .18s ease-out; transform-box: fill-box; transform-origin: center; }
   @keyframes cympulse { 0% { transform: scale(.9); } 100% { transform: scale(1); } }
   .pipe { transition: filter .09s; }
-  .pipe.sounding { filter: brightness(1.5) drop-shadow(0 0 5px rgba(226, 171, 47, .75)); }
+  .pipe.sounding { filter: brightness(1.6) drop-shadow(0 0 6px rgba(226, 171, 47, .8)); }
   #tremLamp { transition: fill .15s; }
   #tremLamp.on { fill: #e2ab2f; filter: drop-shadow(0 0 4px rgba(226, 171, 47, .9)); }
   #needle { transition: transform .12s; }
-  .help { max-width: 1020px; text-align: center; font: 400 13px/1.8 system-ui, sans-serif;
-    color: #a89878; margin-top: 4px; }
+  .help { max-width: 1020px; text-align: center; font: 400 13px/1.7 system-ui, sans-serif;
+    color: #a89878; margin-top: 2px; }
   .help b { color: #e2ab2f; font-weight: 600; }
-  #hint { font: 400 13px system-ui, sans-serif; color: #e2ab2f; margin-top: 6px;
+  #hint { font: 400 13px system-ui, sans-serif; color: #e2ab2f; margin-top: 4px;
     animation: hintpulse 1.6s ease-in-out infinite; }
   #hint[hidden] { display: none; }
   @keyframes hintpulse { 50% { opacity: .4; } }
 `;
+
+interface GeomEntry {
+  poly: SVGPolygonElement;
+  rest: string;
+  down: string;
+}
 
 interface KeyRefs {
   group: SVGGElement;
   keys: Map<string, SVGElement>;
 }
 
-// One manual: fifteen white keys and eleven black, from C to C♯♯ — twenty-six letters'
-// worth of keys, drawn the way a keyboard is drawn: whites in a row, blacks riding on top.
-function buildManual(board: Board, y: number, handlers: OrganHandlers, keys: Map<string, SVGElement>): KeyRefs {
+interface PegRefs {
+  knob: SVGEllipseElement;
+  ring: SVGEllipseElement;
+  shadow: SVGEllipseElement;
+  label: SVGTextElement;
+  drawn: Pt;
+  pushed: Pt;
+  reed: boolean;
+}
+
+// One manual: twenty-six keys standing in terraced oak, whites in a row and blacks riding
+// on top, with a rail of thumb pistons under the front edge.
+function buildManual(
+  board: Board,
+  keyY: number,
+  zF: number,
+  handlers: OrganHandlers,
+  keys: Map<string, SVGElement>,
+  geom: Map<string, GeomEntry[]>,
+): KeyRefs {
   const group = el('g', { class: 'board', 'data-board': board });
-  const x0 = 352;
-  const ww = 33;
+  const depth = 15;
+  const x0 = -18;
+
+  // Rail and cheeks first, so the keys sit in front of them.
+  group.append(
+    el('polygon', {
+      points: pts(proj(x0 - 3, keyY - 1.4, zF + 0.6), proj(x0 + 39, keyY - 1.4, zF + 0.6), proj(x0 + 39, keyY - 3.8, zF + 0.6), proj(x0 - 3, keyY - 3.8, zF + 0.6)),
+      fill: '#5a3a18', filter: 'url(#woodOak)', stroke: 'rgba(0,0,0,.35)', 'stroke-width': 0.4,
+    }),
+  );
+  for (const side of [-1, 1]) {
+    const a = side < 0 ? x0 - 3 : x0 + 36;
+    const b = side < 0 ? x0 : x0 + 39;
+    group.append(
+      el('polygon', {
+        points: pts(proj(a, keyY + 1.8, zF - depth), proj(b, keyY + 1.8, zF - depth), proj(b, keyY + 1.8, zF), proj(a, keyY + 1.8, zF)),
+        fill: '#66431f', filter: 'url(#woodOak)', stroke: 'rgba(0,0,0,.3)', 'stroke-width': 0.3,
+      }),
+      el('polygon', {
+        points: pts(proj(a, keyY + 1.8, zF), proj(b, keyY + 1.8, zF), proj(b, keyY - 3.8, zF), proj(a, keyY - 3.8, zF)),
+        fill: '#4a2f14', filter: 'url(#woodOak)', stroke: 'rgba(0,0,0,.3)', 'stroke-width': 0.3,
+      }),
+    );
+  }
+  // Thumb pistons: a row of little ivory studs, decorative, as on a real keydesk.
+  for (let i = 0; i < 7; i += 1) {
+    const p = proj(x0 + 3 + i * 5, keyY - 2.6, zF + 0.7);
+    const k = FOC / ((H - keyY) * SP + (ZC - zF) * CP);
+    group.append(el('ellipse', { cx: p[0], cy: p[1], rx: 0.55 * k, ry: 0.4 * k, fill: '#e8dfc8', stroke: 'rgba(0,0,0,.4)', 'stroke-width': 0.3 }));
+  }
+
+  const entries: GeomEntry[] = [];
+  let slot = 0;
   const whites: SVGElement[] = [];
   const blacks: SVGElement[] = [];
-  let slot = 0;
   for (let i = 0; i < 26; i += 1) {
     const midi = BASE[board] + i;
     const isBlack = BLACK.includes(midi % 12);
     const letter = LETTERS[i] ?? '';
     const title = el('title', {}, `${noteName(midi)} — key ${letter.toUpperCase()}`);
+    const g = el('g', { class: 'key', 'data-midi': midi }, title);
+    const list: GeomEntry[] = [];
     if (isBlack) {
-      const rect = el('rect', {
-        class: 'key black', x: x0 + slot * ww - 9, y, width: 18, height: 32, rx: 2,
-        fill: 'url(#ebony)', stroke: '#000', 'stroke-width': 0.75,
-      }, title);
-      blacks.push(rect);
+      const mid = x0 + slot * 2.4;
+      const a = mid - 0.65;
+      const b = mid + 0.65;
+      const z0 = zF - 0.8;
+      const z1 = zF - 9.5;
+      const top = el('polygon', { fill: 'url(#ebonyTop)', stroke: '#000', 'stroke-width': 0.25 });
+      const front = el('polygon', { fill: 'url(#ebonyFront)', stroke: '#000', 'stroke-width': 0.25 });
+      g.append(top, front);
+      const rest = [
+        pts(proj(a, keyY + 1.5, z0), proj(b, keyY + 1.5, z0), proj(b, keyY + 1.5, z1), proj(a, keyY + 1.5, z1)),
+        pts(proj(a, keyY + 1.5, z0), proj(b, keyY + 1.5, z0), proj(b, keyY, z0), proj(a, keyY, z0)),
+      ];
+      const down = [
+        pts(proj(a, keyY + 0.6, z0), proj(b, keyY + 0.6, z0), proj(b, keyY + 0.6, z1), proj(a, keyY + 0.6, z1)),
+        pts(proj(a, keyY + 0.6, z0), proj(b, keyY + 0.6, z0), proj(b, keyY - 0.9, z0), proj(a, keyY - 0.9, z0)),
+      ];
+      list.push({ poly: top, rest: rest[0] ?? '', down: down[0] ?? '' }, { poly: front, rest: rest[1] ?? '', down: down[1] ?? '' });
+      blacks.push(g);
     } else {
-      const rect = el('rect', {
-        class: 'key white', x: x0 + slot * ww, y, width: ww, height: 52, rx: 2,
-        fill: 'url(#ivory)', stroke: '#2a1c10', 'stroke-width': 0.75,
-      }, title);
-      whites.push(rect);
+      const a = x0 + slot * 2.4;
+      const b = a + 2.4;
+      const top = el('polygon', { fill: 'url(#ivoryTop)', stroke: '#2a1c10', 'stroke-width': 0.25 });
+      const front = el('polygon', { fill: 'url(#ivoryFront)', stroke: '#2a1c10', 'stroke-width': 0.25 });
+      g.append(top, front);
+      const rest = [
+        pts(proj(a, keyY, zF), proj(b, keyY, zF), proj(b, keyY, zF - depth), proj(a, keyY, zF - depth)),
+        pts(proj(a, keyY, zF), proj(b, keyY, zF), proj(b, keyY - 1.4, zF), proj(a, keyY - 1.4, zF)),
+      ];
+      const down = [
+        pts(proj(a, keyY - 0.9, zF), proj(b, keyY - 0.9, zF), proj(b, keyY - 0.9, zF - depth), proj(a, keyY - 0.9, zF - depth)),
+        pts(proj(a, keyY - 0.9, zF), proj(b, keyY - 0.9, zF), proj(b, keyY - 2.3, zF), proj(a, keyY - 2.3, zF)),
+      ];
+      list.push({ poly: top, rest: rest[0] ?? '', down: down[0] ?? '' }, { poly: front, rest: rest[1] ?? '', down: down[1] ?? '' });
+      whites.push(g);
       slot += 1;
     }
-    keys.set(`${board}:${midi}`, isBlack ? (blacks[blacks.length - 1] as SVGElement) : (whites[whites.length - 1] as SVGElement));
+    for (const e of list) {
+      e.poly.setAttribute('points', e.rest);
+      entries.push(e);
+    }
+    keys.set(`${board}:${midi}`, g);
+    geom.set(`${board}:${midi}`, list);
   }
-  for (const r of whites) group.append(r);
-  for (const r of blacks) group.append(r);
-  // Cheeks, so the keyboard sits in a wooden frame like a real manual.
-  group.append(
-    el('rect', { x: 340, y: y - 6, width: 12, height: 64, rx: 2, fill: 'url(#woodDark)', stroke: '#241708' }),
-    el('rect', { x: 847, y: y - 6, width: 12, height: 64, rx: 2, fill: 'url(#woodDark)', stroke: '#241708' }),
-  );
+  for (const g of whites) group.append(g);
+  for (const g of blacks) group.append(g);
   wireNotes(group, board, handlers);
   return { group, keys };
 }
 
-// The pedal board: the same twenty-six letters, but as big wooden keys — naturals long and
-// wide, sharps short and set between them, the way a pedal board is built.
-function buildPedals(handlers: OrganHandlers, keys: Map<string, SVGElement>): KeyRefs {
+// The pedal board: broad oak keys under the manuals, sharps narrow and short between them.
+function buildPedals(handlers: OrganHandlers, keys: Map<string, SVGElement>, geom: Map<string, GeomEntry[]>): KeyRefs {
   const group = el('g', { class: 'board', 'data-board': 'pedal' });
-  const x0 = 340;
-  let cursor = x0;
+  const y = -34;
+  const zF = 34;
+  const depth = 14;
+  let cursor = -36.1;
+  const entries: GeomEntry[] = [];
   const sharps: SVGElement[] = [];
   const naturals: SVGElement[] = [];
   for (let i = 0; i < 26; i += 1) {
@@ -154,43 +286,90 @@ function buildPedals(handlers: OrganHandlers, keys: Map<string, SVGElement>): Ke
     const isBlack = BLACK.includes(midi % 12);
     const letter = LETTERS[i] ?? '';
     const title = el('title', {}, `${noteName(midi)} — key ${letter.toUpperCase()}`);
+    const g = el('g', { class: 'key', 'data-midi': midi }, title);
+    const list: GeomEntry[] = [];
     if (isBlack) {
-      const rect = el('rect', {
-        class: 'key black', x: cursor, y: 736, width: 15, height: 54, rx: 2,
-        fill: 'url(#ebony)', stroke: '#000', 'stroke-width': 0.75,
-      }, title);
-      sharps.push(rect);
-      cursor += 16;
+      const a = cursor;
+      const b = cursor + 2.2;
+      const top = el('polygon', { fill: 'url(#ebonyTop)', stroke: '#000', 'stroke-width': 0.3 });
+      const front = el('polygon', { fill: 'url(#ebonyFront)', stroke: '#000', 'stroke-width': 0.3 });
+      g.append(top, front);
+      const rest = [
+        pts(proj(a, y + 1.2, zF), proj(b, y + 1.2, zF), proj(b, y + 1.2, zF - 9), proj(a, y + 1.2, zF - 9)),
+        pts(proj(a, y + 1.2, zF), proj(b, y + 1.2, zF), proj(b, y, zF), proj(a, y, zF)),
+      ];
+      const down = [
+        pts(proj(a, y + 0.3, zF), proj(b, y + 0.3, zF), proj(b, y + 0.3, zF - 9), proj(a, y + 0.3, zF - 9)),
+        pts(proj(a, y + 0.3, zF), proj(b, y + 0.3, zF), proj(b, y - 0.9, zF), proj(a, y - 0.9, zF)),
+      ];
+      list.push({ poly: top, rest: rest[0] ?? '', down: down[0] ?? '' }, { poly: front, rest: rest[1] ?? '', down: down[1] ?? '' });
+      sharps.push(g);
+      cursor += 2.2;
     } else {
-      const rect = el('rect', {
-        class: 'key white', x: cursor, y: 736, width: 22, height: 88, rx: 2,
-        fill: 'url(#pedalWood)', stroke: '#241708', 'stroke-width': 0.75,
-      }, title);
-      naturals.push(rect);
-      cursor += 23;
+      const a = cursor;
+      const b = cursor + 3.2;
+      const top = el('polygon', { fill: 'url(#pedalTop)', stroke: '#241708', 'stroke-width': 0.3 });
+      const front = el('polygon', { fill: 'url(#pedalFront)', stroke: '#241708', 'stroke-width': 0.3 });
+      g.append(top, front);
+      const rest = [
+        pts(proj(a, y, zF), proj(b, y, zF), proj(b, y, zF - depth), proj(a, y, zF - depth)),
+        pts(proj(a, y, zF), proj(b, y, zF), proj(b, y - 2.4, zF), proj(a, y - 2.4, zF)),
+      ];
+      const down = [
+        pts(proj(a, y - 0.9, zF), proj(b, y - 0.9, zF), proj(b, y - 0.9, zF - depth), proj(a, y - 0.9, zF - depth)),
+        pts(proj(a, y - 0.9, zF), proj(b, y - 0.9, zF), proj(b, y - 3.3, zF), proj(a, y - 3.3, zF)),
+      ];
+      list.push({ poly: top, rest: rest[0] ?? '', down: down[0] ?? '' }, { poly: front, rest: rest[1] ?? '', down: down[1] ?? '' });
+      naturals.push(g);
+      cursor += 3.2;
     }
-    keys.set(`pedal:${midi}`, isBlack ? (sharps[sharps.length - 1] as SVGElement) : (naturals[naturals.length - 1] as SVGElement));
+    for (const e of list) {
+      e.poly.setAttribute('points', e.rest);
+      entries.push(e);
+    }
+    keys.set(`pedal:${midi}`, g);
+    geom.set(`pedal:${midi}`, list);
   }
-  for (const r of sharps) group.append(r);
-  for (const r of naturals) group.append(r);
+  // Side blocks and the base board the whole board stands on.
+  for (const side of [-1, 1]) {
+    const a = side < 0 ? -40 : 36.1;
+    const b = side < 0 ? -36.1 : 40;
+    group.append(
+      el('polygon', {
+        points: pts(proj(a, y + 2, zF - depth), proj(b, y + 2, zF - depth), proj(b, y + 2, zF), proj(a, y + 2, zF)),
+        fill: '#5a3a18', filter: 'url(#woodOak)', stroke: 'rgba(0,0,0,.3)', 'stroke-width': 0.3,
+      }),
+      el('polygon', {
+        points: pts(proj(a, y + 2, zF), proj(b, y + 2, zF), proj(b, y - 4, zF), proj(a, y - 4, zF)),
+        fill: '#4a2f14', filter: 'url(#woodOak)', stroke: 'rgba(0,0,0,.3)', 'stroke-width': 0.3,
+      }),
+    );
+  }
   group.append(
-    el('rect', { x: 332, y: 824, width: 536, height: 10, rx: 3, fill: 'url(#woodDark)', stroke: '#241708' }),
-    el('ellipse', { cx: 600, cy: 838, rx: 300, ry: 10, fill: 'rgba(0,0,0,.4)' }),
+    el('polygon', {
+      points: pts(proj(-46, -36.5, zF + 0.5), proj(46, -36.5, zF + 0.5), proj(46, -46, zF + 0.5), proj(-46, -46, zF + 0.5)),
+      fill: '#33200d', filter: 'url(#woodDark)', stroke: '#1c0f04', 'stroke-width': 0.4,
+    }),
+    el('ellipse', { ...pairToAttrs(proj(0, -52, zF + 4)), rx: 300, ry: 14, fill: 'rgba(0,0,0,.45)' }),
   );
+  for (const g of sharps) group.append(g);
+  for (const g of naturals) group.append(g);
   wireNotes(group, 'pedal', handlers);
   return { group, keys };
 }
 
-// Mouse and touch: press a key and it sounds, however the mode is set — the mouse may
-// hover over anything. Pointer ids are tracked so multi-touch chords work and a finger
-// sliding off still releases its note.
+function pairToAttrs(p: Pt): Record<string, number> {
+  return { cx: p[0], cy: p[1] };
+}
+
+// Mouse and touch: press a key and it sounds, whatever the mode; pointer ids are tracked
+// so chords work and a finger sliding off still releases its note.
 function wireNotes(group: SVGGElement, board: Board, handlers: OrganHandlers): void {
   group.addEventListener('pointerdown', (e) => {
-    const target = e.target as SVGElement;
-    const key = target.classList?.contains('key') ? (target as SVGRectElement) : null;
-    if (key === null) return;
+    const g = (e.target as SVGElement).closest?.('g.key');
+    if (g === null || g === undefined) return;
     e.preventDefault();
-    const midi = Number(key.getAttribute('data-midi'));
+    const midi = Number(g.getAttribute('data-midi'));
     if (!Number.isFinite(midi)) return;
     handlers.onNoteDown(board, midi);
     const pid = e.pointerId;
@@ -205,81 +384,104 @@ function wireNotes(group: SVGGElement, board: Board, handlers: OrganHandlers): v
   });
 }
 
+// A stop jamb: an oak panel angled towards the player, carrying two columns of drawknobs.
+// Drawn knobs stand off the panel and catch a ring of light; pushed ones sit flush and
+// dark, and the reeds' engravings are red, as builders colour them.
+function buildJamb(
+  side: -1 | 1,
+  stops: Stop[],
+  handlers: OrganHandlers,
+): { group: SVGGElement; pegs: Map<string, PegRefs> } {
+  const group = el('g', { class: 'jamb' });
+  const o: Pt3 = [36 * side, -12, 14];
+  const d1: Pt3 = [-0.55 * side, 0, -0.835];
+  const n: Pt3 = [-0.835 * side, 0, 0.55];
+  const at = (along: number, up: number, out = 0): Pt3 => [
+    o[0] + d1[0] * along + n[0] * out,
+    o[1] + up,
+    o[2] + d1[2] * along + n[2] * out,
+  ];
+  const quad = (a: Pt3, b: Pt3, c: Pt3, d: Pt3): SVGPolygonElement =>
+    el('polygon', { points: pts(proj(...a), proj(...b), proj(...c), proj(...d)), fill: '#66431f', filter: 'url(#woodOak)', stroke: 'rgba(0,0,0,.35)', 'stroke-width': 0.4 });
+  group.append(
+    quad(at(0, 0), at(30, 0), at(30, 30), at(0, 30)),
+    quad(at(1.5, 1.5), at(28.5, 1.5), at(28.5, 28.5), at(1.5, 28.5)),
+  );
+  const pegs = new Map<string, PegRefs>();
+  stops.forEach((stop, k) => {
+    const col = k < 7 ? 0 : 1;
+    const row = k < 7 ? k : k - 7;
+    const along = col === 0 ? 8 : 20;
+    const up = 26 - row * 3.6;
+    const c = at(along, up);
+    const drawnC = at(along, up, 1.1);
+    const pushedC = at(along, up, -0.2);
+    const sp = proj(...c);
+    const rx = Math.hypot(proj(...at(along + 1.05, up))[0] - sp[0], proj(...at(along + 1.05, up))[1] - sp[1]);
+    const ry = Math.hypot(proj(...at(along, up + 1.05))[0] - sp[0], proj(...at(along, up + 1.05))[1] - sp[1]);
+    const reed = stop.kind === 'reed';
+    const shadow = el('ellipse', { class: 'shadow', ...pairToAttrs(proj(...at(along, up, 0.5))), rx, ry, fill: 'rgba(0,0,0,.5)', opacity: 0 });
+    const knob = el('ellipse', { class: 'knob', ...pairToAttrs(proj(...pushedC)), rx, ry, fill: '#9d927c', stroke: '#3a2c18', 'stroke-width': 0.5 });
+    const ring = el('ellipse', { class: 'ring', ...pairToAttrs(proj(...drawnC)), rx: rx * 1.25, ry: ry * 1.25, fill: 'none', stroke: '#e2ab2f', 'stroke-width': 0.8, opacity: 0 });
+    const lp = proj(...at(along + (side < 0 ? 2.4 : -2.4), up - 0.2));
+    const label = el('text', {
+      class: 'label', x: lp[0], y: lp[1], 'font-size': 2.4, 'text-anchor': side < 0 ? 'start' : 'end',
+      fill: reed ? '#b8232f' : '#d8c9a8', 'font-family': 'Georgia, serif',
+    }, stop.short);
+    const peg = el('g', { class: 'peg' }, shadow, knob, ring, label,
+      el('title', {}, `${stop.name} — click, or key ${LETTERS[k]?.toUpperCase()} in mode 4`));
+    peg.addEventListener('click', () => handlers.onStopToggle(stop.id));
+    pegs.set(stop.id, { knob, ring, shadow, label, drawn: proj(...drawnC), pushed: proj(...pushedC), reed });
+    group.append(peg);
+  });
+  return { group, pegs };
+}
+
 export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI {
   const style = document.createElement('style');
   style.textContent = css;
   document.head.append(style);
 
-  const svg = el('svg', { class: 'organ', viewBox: '0 0 1200 860', role: 'img', 'aria-label': 'A Baroque pipe organ' });
+  const svg = el('svg', { class: 'organ', viewBox: '0 0 1200 740', role: 'img', 'aria-label': 'An organ console seen from the player’s bench' });
   const defs = el('defs');
   defs.append(
-    grad('bg', [[0, '#1d1712'], [1, '#0d0a07']]),
-    grad('floor', [[0, '#1b150a'], [1, '#0b0906']]),
-    grad('wood', [[0, '#5b3d22'], [0.5, '#4a2f14'], [1, '#3a2410']]),
-    grad('woodDark', [[0, '#3a2413'], [1, '#241505']]),
-    grad('woodSide', [[0, '#553818'], [1, '#35200c']], false),
-    grad('velvet', [[0, '#16402f'], [1, '#0c2a1f']]),
+    grad('bg', [[0, '#20180f'], [1, '#0a0806']]),
+    grad('ivoryTop', [[0, '#f8f1de'], [1, '#e6dab8']]),
+    grad('ivoryFront', [[0, '#d9cba8'], [1, '#b3a486']]),
+    grad('ebonyTop', [[0, '#332414'], [1, '#150d06']]),
+    grad('ebonyFront', [[0, '#1a1108'], [1, '#0a0603']]),
+    grad('pedalTop', [[0, '#7d5427'], [1, '#5a3a18']]),
+    grad('pedalFront', [[0, '#452a12'], [1, '#2e1c0b']]),
     grad('goldPipe', [[0, '#f4d98c'], [0.45, '#c99a35'], [1, '#8a6320']], false),
     grad('brass', [[0, '#e8bd5e'], [0.5, '#c1913a'], [1, '#8f6a1f']]),
-    grad('ivory', [[0, '#f8f1de'], [1, '#e0d3b2']]),
-    grad('ebony', [[0, '#2a1c10'], [1, '#0d0803']]),
-    grad('pedalWood', [[0, '#7d5427'], [1, '#452a12']]),
+    woodFilter('woodOak', '0.005 0.09', 7),
+    woodFilter('woodDark', '0.008 0.13', 23),
   );
   const halo = el('radialGradient', { id: 'halo', cx: 0.5, cy: 0.5, r: 0.5 });
   halo.append(
-    el('stop', { offset: '0%', 'stop-color': 'rgba(226,171,47,0.16)' }),
+    el('stop', { offset: '0%', 'stop-color': 'rgba(226,171,47,0.14)' }),
     el('stop', { offset: '100%', 'stop-color': 'rgba(226,171,47,0)' }),
   );
   defs.append(halo);
   svg.append(defs);
 
-  // Room, floor, halo.
+  // The room: a warm dark wall and a halo of light over the console.
   svg.append(
-    el('rect', { x: 0, y: 0, width: 1200, height: 860, fill: 'url(#bg)' }),
-    el('ellipse', { cx: 600, cy: 300, rx: 560, ry: 300, fill: 'url(#halo)' }),
-    el('rect', { x: 0, y: 756, width: 1200, height: 104, fill: 'url(#floor)' }),
-    el('rect', { x: 0, y: 756, width: 1200, height: 2, fill: 'rgba(226,171,47,.08)' }),
+    el('rect', { x: 0, y: 0, width: 1200, height: 740, fill: 'url(#bg)' }),
+    el('ellipse', { cx: 600, cy: 240, rx: 560, ry: 260, fill: 'url(#halo)' }),
   );
 
-  // The duct from the bellows up into the case, drawn first so the plinth covers its end.
-  svg.append(el('path', {
-    d: 'M 252 786 C 284 786 290 764 290 728',
-    fill: 'none', stroke: '#4a2f1b', 'stroke-width': 13, 'stroke-linecap': 'round',
-  }));
-
-  // Plinth, case, pilasters, cornice.
-  svg.append(
-    el('rect', { x: 196, y: 700, width: 808, height: 26, rx: 2, fill: 'url(#woodDark)', stroke: '#1c0f04' }),
-    el('ellipse', { cx: 600, cy: 732, rx: 430, ry: 12, fill: 'rgba(0,0,0,.45)' }),
-    el('rect', { x: 210, y: 64, width: 780, height: 636, fill: 'url(#wood)', stroke: '#1c0f04', 'stroke-width': 2 }),
-    el('rect', { x: 210, y: 64, width: 26, height: 636, fill: 'url(#woodSide)' }),
-    el('rect', { x: 964, y: 64, width: 26, height: 636, fill: 'url(#woodSide)' }),
-    el('rect', { x: 234, y: 64, width: 2, height: 636, fill: 'rgba(226,171,47,.3)' }),
-    el('rect', { x: 964, y: 64, width: 2, height: 636, fill: 'rgba(226,171,47,.3)' }),
-    el('rect', { x: 192, y: 34, width: 816, height: 30, rx: 2, fill: 'url(#wood)', stroke: '#241708' }),
-    el('rect', { x: 192, y: 60, width: 816, height: 3, fill: '#8f6a1f' }),
-  );
-
-  // Green velvet behind the pipes.
-  svg.append(
-    el('rect', { x: 238, y: 88, width: 724, height: 296, fill: 'url(#velvet)', stroke: '#0a241b' }),
-    el('rect', { x: 244, y: 94, width: 712, height: 284, fill: 'none', stroke: 'rgba(226,171,47,.3)' }),
-  );
-
-  // Twenty-one gilded flats, tallest in the middle. Each pipe keeps its pitch class, so
-  // the pipe (or pipes) of a sounding note shimmer.
+  // The tops of the pipes, glinting above the music desk; they shimmer with the note.
   const pipesByPc = new Map<number, SVGElement[]>();
   const pipeFlat = el('g');
   for (let i = 0; i < 21; i += 1) {
-    const x = 306 + i * 28;
-    const h = 260 - Math.abs(i - 10) * 8;
-    const y = 372 - h;
-    const cx = x + 10;
-    const pipe = el('g', { class: 'pipe', 'data-pc': i % 12 },
-      el('rect', { x, y, width: 20, height: h, rx: 1.5, fill: 'url(#goldPipe)', stroke: '#6e4f14', 'stroke-width': 0.75 }),
-      el('rect', { x: x + 3.5, y: y + 4, width: 4, height: h - 8, rx: 2, fill: 'rgba(255,255,255,.3)' }),
-      el('polygon', { points: `${cx - 7},356 ${cx + 7},356 ${cx},363`, fill: '#d9a441' }),
-      el('rect', { x: cx - 6, y: 363, width: 12, height: 9, rx: 1, fill: '#1c0f04' }),
+    const xc = -20 + i * 2;
+    const h = 4 + (10 - Math.abs(i - 10)) * 0.3;
+    const pipe = el('g', { class: 'pipe', 'data-pc': i % 12, opacity: 0.55 },
+      el('polygon', {
+        points: pts(proj(xc - 0.75, 25, -14), proj(xc + 0.75, 25, -14), proj(xc + 0.75, 25 + h, -14), proj(xc - 0.75, 25 + h, -14)),
+        fill: 'url(#goldPipe)', stroke: '#6e4f14', 'stroke-width': 0.2,
+      }),
     );
     const pc = i % 12;
     const list = pipesByPc.get(pc) ?? [];
@@ -289,148 +491,149 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
   }
   svg.append(pipeFlat);
 
-  // Moulding under the pipes.
+  // Music desk and nameboard. The panel matrix runs its local y downwards, so engravings
+  // read the way they are carved.
+  const deskO: Pt3 = [-30, 12, -12];
   svg.append(
-    el('rect', { x: 226, y: 372, width: 748, height: 20, fill: 'url(#woodDark)', stroke: '#241708' }),
-    el('rect', { x: 226, y: 372, width: 748, height: 2, fill: 'rgba(226,171,47,.4)' }),
+    el('polygon', {
+      points: pts(proj(...deskO), proj(30, 12, -12), proj(30, 26, -12), proj(-30, 26, -12)),
+      fill: '#7a552c', filter: 'url(#woodOak)', stroke: '#241708', 'stroke-width': 0.5,
+    }),
+  );
+  const deskText = el('text', {
+    transform: panelMatrix([0, 18.6, -11.8], [1, 0, 0], [0, -1, 0]),
+    'text-anchor': 'middle', 'font-size': 3.2, fill: '#2a1c08', 'font-family': 'Georgia, serif', 'letter-spacing': 0.35,
+  }, 'SLOPPEL · OPVS X');
+  svg.append(
+    el('polygon', {
+      points: pts(proj(-13, 14, -11.8), proj(13, 14, -11.8), proj(13, 19.5, -11.8), proj(-13, 19.5, -11.8)),
+      fill: 'url(#brass)', stroke: '#6e4f14', 'stroke-width': 0.3,
+    }),
+    deskText,
   );
 
-  // Wind gauge: a brass dial whose needle follows the blower.
-  const gauge = el('g');
-  const needle = el('line', { id: 'needle', x1: 264, y1: 305, x2: 264, y2: 281, stroke: '#e2ab2f', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
-  needle.style.transformBox = 'view-box';
-  needle.style.transformOrigin = '264px 300px';
-  const ticks: SVGElement[] = [];
-  for (let k = 0; k <= 4; k += 1) {
-    const a = ((-120 + k * 60) * Math.PI) / 180;
-    ticks.push(el('line', {
-      x1: 264 + Math.sin(a) * 19, y1: 300 - Math.cos(a) * 19,
-      x2: 264 + Math.sin(a) * 23, y2: 300 - Math.cos(a) * 23,
-      stroke: '#d8c9a8', 'stroke-width': 1.5,
-    }));
-  }
-  const windText = el('text', { x: 264, y: 346, 'text-anchor': 'middle', 'font-size': 12, fill: '#e2ab2f', 'font-family': 'Georgia, serif' }, '75%');
-  gauge.append(
-    el('circle', { cx: 264, cy: 300, r: 30, fill: 'url(#brass)', stroke: '#6e4f14', 'stroke-width': 2 }),
-    el('circle', { cx: 264, cy: 300, r: 25, fill: '#14100a' }),
-    ...ticks,
-    el('text', { x: 264, y: 316, 'text-anchor': 'middle', 'font-size': 6.5, fill: '#d8c9a8', 'font-family': 'Georgia, serif', 'letter-spacing': 1 }, 'WIND'),
-    needle,
-    el('circle', { cx: 264, cy: 300, r: 3, fill: '#e8bd5e' }),
-    windText,
+  // The case back, so the manuals sit against wood and not against the room.
+  svg.append(
+    el('polygon', {
+      points: pts(proj(-32, -6, -11), proj(32, -6, -11), proj(32, 26, -11), proj(-32, 26, -11)),
+      fill: '#4a2f14', filter: 'url(#woodDark)', stroke: '#241708', 'stroke-width': 0.5,
+    }),
   );
-  svg.append(gauge);
 
-  // Mode plates: which keyboard the letters play, and the stop picker.
+  // Stop jambs, left then right, thirteen drawknobs each.
+  const left = buildJamb(-1, STOPS.slice(0, 13), handlers);
+  const right = buildJamb(1, STOPS.slice(13), handlers);
+  svg.append(left.group, right.group);
+  const pegs = new Map<string, PegRefs>([...left.pegs, ...right.pegs]);
+
+  // The three manuals, back to front.
+  const keys = new Map<string, SVGElement>();
+  const geom = new Map<string, GeomEntry[]>();
+  const boards: Record<string, KeyRefs> = {};
+  boards.m1 = buildManual('m1', 10, -4, handlers, keys, geom);
+  boards.m2 = buildManual('m2', 2, 2, handlers, keys, geom);
+  boards.m3 = buildManual('m3', -6, 8, handlers, keys, geom);
+  svg.append(boards.m1.group, boards.m2.group, boards.m3.group);
+
+  // The knee panel: the case front between the lowest manual and the pedals, carrying the
+  // mode rail, the wind gauge and the cymbal button.
+  svg.append(
+    el('polygon', {
+      points: pts(proj(-36, -11, 10), proj(36, -11, 10), proj(36, -34, 10), proj(-36, -34, 10)),
+      fill: '#5a3a18', filter: 'url(#woodOak)', stroke: '#241708', 'stroke-width': 0.5,
+    }),
+    el('polygon', {
+      points: pts(proj(-36, -11, 10), proj(36, -11, 10), proj(36, -13.5, 10.4), proj(-36, -13.5, 10.4)),
+      fill: '#7a552c', filter: 'url(#woodOak)', stroke: 'rgba(0,0,0,.3)', 'stroke-width': 0.3,
+    }),
+  );
+
+  // Pedal board, base and cheeks.
+  const pedals = buildPedals(handlers, keys, geom);
+  svg.append(pedals.group);
+
+  // Mode plates on a rail between the pedals and the manuals.
   const plates: SVGElement[] = [];
-  const plateSpecs: [string, number, number][] = [['PEDALS', 0, 96], ['I', 1, 44], ['II', 2, 52], ['III', 3, 52], ['STOPS', 4, 92]];
-  let px = 408;
+  const plateSpecs: [string, number, number][] = [['PEDALS', 0, 74], ['I', 1, 34], ['II', 2, 40], ['III', 3, 40], ['STOPS', 4, 74]];
+  const railY = 396;
+  let px = 600 - (74 + 34 + 40 + 40 + 74 + 4 * 10) / 2;
   for (const [label, mode, w] of plateSpecs) {
     const group = el('g', { class: 'plate', 'data-mode': mode },
-      el('rect', { x: px, y: 402, width: w, height: 32, rx: 4, fill: '#241708', stroke: '#8f6a1f', 'stroke-width': 1.25 }),
-      el('text', { x: px + w / 2, y: 423, 'text-anchor': 'middle', 'font-size': 11, fill: '#d8c9a8', 'font-family': 'Georgia, serif', 'letter-spacing': 1.5 }, label),
+      el('rect', { x: px, y: railY, width: w, height: 26, rx: 4, fill: '#241708', stroke: '#8f6a1f', 'stroke-width': 1.25 }),
+      el('text', { x: px + w / 2, y: railY + 18, 'text-anchor': 'middle', 'font-size': 11, fill: '#d8c9a8', 'font-family': 'Georgia, serif', 'letter-spacing': 1.5 }, label),
       el('title', {}, mode === 4 ? 'Stop picker — key 4' : `Keyboard ${label} — key ${mode}`),
     );
     group.addEventListener('click', () => handlers.onMode(mode));
     plates.push(group);
-    px += w + 12;
+    px += w + 10;
   }
   svg.append(...plates);
 
-  // The three manuals.
-  const keys = new Map<string, SVGElement>();
-  const boards: Record<string, KeyRefs> = {};
-  boards.m1 = buildManual('m1', 446, handlers, keys);
-  boards.m2 = buildManual('m2', 506, handlers, keys);
-  boards.m3 = buildManual('m3', 566, handlers, keys);
-  // data-midi for the pointer wiring.
-  for (const [key, rect] of keys) {
-    const midi = Number(key.split(':')[1]);
-    rect.setAttribute('data-midi', String(midi));
+  // Wind gauge on the right cheek, cymbal button and tremulant lamp on the left.
+  const gA = proj(30, -14, 12);
+  const needle = el('line', { id: 'needle', x1: gA[0], y1: gA[1] + 5, x2: gA[0], y2: gA[1] - 17, stroke: '#e2ab2f', 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+  needle.style.transformBox = 'view-box';
+  needle.style.transformOrigin = `${gA[0]}px ${gA[1]}px`;
+  const ticks: SVGElement[] = [];
+  for (let k = 0; k <= 4; k += 1) {
+    const a = ((-120 + k * 60) * Math.PI) / 180;
+    ticks.push(el('line', {
+      x1: gA[0] + Math.sin(a) * 16, y1: gA[1] - Math.cos(a) * 16,
+      x2: gA[0] + Math.sin(a) * 20, y2: gA[1] - Math.cos(a) * 20,
+      stroke: '#d8c9a8', 'stroke-width': 1.5,
+    }));
   }
-  svg.append(boards.m1.group, boards.m2.group, boards.m3.group);
-
-  // Nameboard.
+  const windText = el('text', { x: gA[0], y: gA[1] + 36, 'text-anchor': 'middle', 'font-size': 11, fill: '#e2ab2f', 'font-family': 'Georgia, serif' }, '50%');
   svg.append(
-    el('rect', { x: 460, y: 646, width: 280, height: 36, rx: 4, fill: 'url(#brass)', stroke: '#6e4f14', 'stroke-width': 1.5 }),
-    el('text', { x: 600, y: 669, 'text-anchor': 'middle', 'font-size': 13, fill: '#2a1c08', 'font-family': 'Georgia, serif', 'letter-spacing': 2.5 }, 'SLOPPEL · OPVS X'),
+    el('circle', { cx: gA[0], cy: gA[1], r: 24, fill: '#14100a', stroke: 'url(#brass)', 'stroke-width': 3 }),
+    ...ticks,
+    el('text', { x: gA[0], y: gA[1] + 14, 'text-anchor': 'middle', 'font-size': 6, fill: '#d8c9a8', 'font-family': 'Georgia, serif', 'letter-spacing': 1 }, 'WIND'),
+    needle,
+    el('circle', { cx: gA[0], cy: gA[1], r: 2.5, fill: '#e8bd5e' }),
+    windText,
   );
 
-  // Stop jamb, left: one peg per stop.
-  const jamb = el('g', { class: 'jamb', 'data-jamb': 'stops' });
-  jamb.append(
-    el('rect', { x: 236, y: 446, width: 102, height: 250, rx: 4, fill: 'url(#woodDark)', stroke: '#241708' }),
-    el('rect', { x: 242, y: 452, width: 90, height: 238, fill: 'none', stroke: 'rgba(226,171,47,.25)' }),
-  );
-  const pegs = new Map<string, SVGGElement>();
-  STOPS.forEach((stop, k) => {
-    const y = 462 + k * 22;
-    const peg = el('g', { class: 'peg', 'data-stop': stop.id },
-      el('rect', { x: 242, y: y - 10, width: 90, height: 20, fill: 'transparent' }),
-      el('circle', { class: 'ring', cx: 256, cy: y, r: 9.5, fill: 'none', stroke: '#e2ab2f', 'stroke-width': 1.2 }),
-      el('circle', { class: 'knob', cx: 256, cy: y, r: 6.5, fill: 'url(#brass)', stroke: '#6e4f14' }),
-      el('text', { class: 'plate-label', x: 272, y: y + 3, 'font-size': 8, fill: '#c9b98f', 'font-family': 'Georgia, serif' }, stop.short),
-      el('title', {}, `${stop.name} — click, or key ${LETTERS[k]?.toUpperCase()} in mode 4`),
-    );
-    peg.addEventListener('click', () => handlers.onStopToggle(stop.id));
-    pegs.set(stop.id, peg);
-    jamb.append(peg);
-  });
-  svg.append(jamb);
-
-  // Right jamb: the cymbal button, a rosette, and the tremulant lamp.
-  const rightJamb = el('g', { class: 'jamb' });
+  const cA = proj(-30, -14, 12);
   const cymbalBtn = el('g', { class: 'cymbalbtn' },
-    el('circle', { cx: 913, cy: 492, r: 21, fill: 'url(#brass)', stroke: '#6e4f14', 'stroke-width': 2 }),
-    el('circle', { cx: 913, cy: 492, r: 16, fill: 'none', stroke: 'rgba(255,255,255,.25)' }),
-    el('text', { x: 913, y: 496, 'text-anchor': 'middle', 'font-size': 8, fill: '#2a1c08', 'font-family': 'Georgia, serif', 'letter-spacing': 0.5 }, 'CYMBEL'),
+    el('circle', { cx: cA[0], cy: cA[1], r: 16, fill: 'url(#brass)', stroke: '#6e4f14', 'stroke-width': 2 }),
+    el('circle', { cx: cA[0], cy: cA[1], r: 11, fill: 'none', stroke: 'rgba(255,255,255,.25)' }),
+    el('text', { x: cA[0], y: cA[1] + 2.5, 'text-anchor': 'middle', 'font-size': 6.5, fill: '#2a1c08', 'font-family': 'Georgia, serif' }, 'CYMBEL'),
     el('title', {}, 'Cymbal — Space, or click'),
   );
   cymbalBtn.addEventListener('click', () => handlers.onCymbal());
-  const tremLamp = el('circle', { id: 'tremLamp', cx: 913, cy: 650, r: 5, fill: '#3a2a12', stroke: '#6e4f14' });
-  rightJamb.append(
-    el('rect', { x: 862, y: 446, width: 102, height: 250, rx: 4, fill: 'url(#woodDark)', stroke: '#241708' }),
-    el('rect', { x: 868, y: 452, width: 90, height: 238, fill: 'none', stroke: 'rgba(226,171,47,.25)' }),
-    cymbalBtn,
-    el('text', { x: 913, y: 530, 'text-anchor': 'middle', 'font-size': 8.5, fill: '#c9b98f', 'font-family': 'Georgia, serif' }, 'SPACE'),
-    el('circle', { cx: 913, cy: 584, r: 24, fill: 'none', stroke: '#8f6a1f' }),
-    el('circle', { cx: 913, cy: 584, r: 16, fill: 'none', stroke: '#8f6a1f' }),
-    el('circle', { cx: 913, cy: 584, r: 8, fill: 'url(#brass)', opacity: 0.8 }),
-    tremLamp,
-    el('text', { x: 913, y: 670, 'text-anchor': 'middle', 'font-size': 7, fill: '#c9b98f', 'font-family': 'Georgia, serif', 'letter-spacing': 1 }, 'TREM.'),
-  );
-  svg.append(rightJamb);
-
-  // The bellows: a shoe bellows on the floor, breathing on its own. The top board and the
-  // folds move together; main.ts drives them from an animation frame.
-  const bellowsTop = el('g');
-  const fold = el('rect', { x: 104, y: 724, width: 152, height: 72, fill: '#2a1608' });
-  const ribs = [142, 180, 218].map((x) => el('line', { x1: x, y1: 726, x2: x, y2: 794, stroke: '#1c0e04', 'stroke-width': 3 }));
-  bellowsTop.append(
-    el('rect', { x: 100, y: 712, width: 160, height: 12, rx: 2, fill: 'url(#wood)', stroke: '#241708' }),
-    el('rect', { x: 66, y: 714, width: 36, height: 8, rx: 3, fill: 'url(#woodDark)' }),
-    el('circle', { cx: 66, cy: 718, r: 6, fill: 'url(#brass)' }),
-  );
+  const tremLamp = el('circle', { id: 'tremLamp', cx: cA[0], cy: cA[1] - 26, r: 4, fill: '#3a2a12', stroke: '#6e4f14' });
   svg.append(
-    fold,
-    ...ribs,
-    bellowsTop,
-    el('rect', { x: 96, y: 796, width: 168, height: 14, rx: 2, fill: 'url(#woodDark)', stroke: '#241708' }),
+    cymbalBtn,
+    el('text', { x: cA[0], y: cA[1] + 28, 'text-anchor': 'middle', 'font-size': 7, fill: '#c9b98f', 'font-family': 'Georgia, serif', 'letter-spacing': 1 }, 'SPACE'),
+    tremLamp,
+    el('text', { x: cA[0], y: cA[1] - 34, 'text-anchor': 'middle', 'font-size': 6, fill: '#c9b98f', 'font-family': 'Georgia, serif', 'letter-spacing': 1 }, 'TREM.'),
   );
-
-  // The pedal board.
-  const pedals = buildPedals(handlers, keys);
-  svg.append(pedals.group);
-  for (const [key, rect] of keys) {
-    if (!key.startsWith('pedal:')) continue;
-    rect.setAttribute('data-midi', key.split(':')[1] ?? '');
-  }
 
   svg.addEventListener('contextmenu', (e) => e.preventDefault());
+  // A lamp above the console and a vignette at the edges: the room is dark, the case is
+  // not, which is what makes wood read as wood.
+  const lamp = el('radialGradient', { id: 'lamp', cx: 0.5, cy: 0.5, r: 0.5 });
+  lamp.append(
+    el('stop', { offset: '0%', 'stop-color': 'rgba(255,214,140,0.12)' }),
+    el('stop', { offset: '100%', 'stop-color': 'rgba(255,214,140,0)' }),
+  );
+  const vig = el('radialGradient', { id: 'vignette', cx: 0.5, cy: 0.45, r: 0.75 });
+  vig.append(
+    el('stop', { offset: '55%', 'stop-color': 'rgba(0,0,0,0)' }),
+    el('stop', { offset: '100%', 'stop-color': 'rgba(0,0,0,0.42)' }),
+  );
+  defs.append(lamp, vig);
+  svg.append(
+    el('rect', { x: 0, y: 0, width: 1200, height: 740, fill: 'url(#lamp)', 'pointer-events': 'none' }),
+  );
   root.append(svg);
+  svg.append(el('rect', { x: 0, y: 0, width: 1200, height: 740, fill: 'url(#vignette)', 'pointer-events': 'none' }));
 
   const boardGroups: Record<string, SVGGElement> = {
-    pedal: pedals.group, m1: boards.m1?.group as SVGGElement, m2: boards.m2?.group as SVGGElement, m3: boards.m3?.group as SVGGElement,
+    pedal: pedals.group,
+    m1: boards.m1?.group as SVGGElement,
+    m2: boards.m2?.group as SVGGElement,
+    m3: boards.m3?.group as SVGGElement,
   };
 
   let sounding = new Set<number>();
@@ -443,18 +646,26 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
         g.classList.toggle('active', name === activeBoard);
         g.classList.toggle('dim', activeBoard === null || name !== activeBoard);
       }
-      jamb.classList.toggle('active', mode === 4);
+      left.group.classList.toggle('active', mode === 4);
+      right.group.classList.toggle('active', mode === 4);
     },
     pressKey(board, midi, down): void {
-      keys.get(`${board}:${midi}`)?.classList.toggle('down', down);
+      for (const e of geom.get(`${board}:${midi}`) ?? []) e.poly.setAttribute('points', down ? e.down : e.rest);
     },
     setStop(id, drawn): void {
-      pegs.get(id)?.classList.toggle('drawn', drawn);
+      const peg = pegs.get(id);
+      if (peg === undefined) return;
+      const p = drawn ? peg.drawn : peg.pushed;
+      peg.knob.setAttribute('cx', String(p[0]));
+      peg.knob.setAttribute('cy', String(p[1]));
+      peg.knob.setAttribute('fill', drawn ? '#efe6d0' : '#9d927c');
+      peg.ring.setAttribute('opacity', drawn ? '1' : '0');
+      peg.shadow.setAttribute('opacity', drawn ? '0.55' : '0');
+      peg.label.setAttribute('fill', drawn ? (peg.reed ? '#d43a2f' : '#e2ab2f') : peg.reed ? '#b8232f' : '#d8c9a8');
       if (id === 'tremulant') tremLamp.classList.toggle('on', drawn);
     },
     setWind(w): void {
-      const deg = -120 + w * 240;
-      needle.style.transform = `rotate(${deg}deg)`;
+      needle.style.transform = `rotate(${-120 + w * 240}deg)`;
       windText.textContent = `${Math.round(w * 100)}%`;
     },
     setSoundingPcs(pcs: Set<number>): void {
@@ -465,12 +676,6 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
         for (const p of list) p.classList.toggle('sounding', on);
       }
       sounding = pcs;
-    },
-    setBellows(pump: number): void {
-      bellowsTop.setAttribute('transform', `translate(0 ${pump})`);
-      fold.setAttribute('y', String(724 + pump));
-      fold.setAttribute('height', String(72 - pump));
-      for (const rib of ribs) rib.setAttribute('y1', String(726 + pump));
     },
     pulseCymbal(): void {
       cymbalBtn.classList.remove('hit');

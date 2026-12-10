@@ -34,7 +34,7 @@ const ui = buildOrgan(app, {
 
 const hint = document.createElement('div');
 hint.id = 'hint';
-hint.textContent = 'Press any key — the bellows are waiting.';
+hint.textContent = 'Press any key — the organ is breathing.';
 
 const help = document.createElement('div');
 help.className = 'help';
@@ -158,21 +158,7 @@ window.addEventListener('blur', () => {
   kbHeld.clear();
 });
 
-// The bellows breathe on their own: slower and shallower as the wind comes up, harder and
-// deeper when the blower is lazy.
-let last = performance.now();
-let phase = 0;
-function frame(now: number): void {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  phase += dt * (1.1 + 0.8 * (1 - wind));
-  const pump = (0.5 + 0.5 * Math.sin(phase * Math.PI * 2)) * (5 + 9 * (1 - wind));
-  ui.setBellows(pump);
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
-
-// Arrive with the chorus registration drawn and the blower at three quarters.
+// Arrive with the chorus registration drawn and the blower at half.
 setMode(1);
-setWind(0.75);
+setWind(0.5);
 for (const stop of STOPS) ui.setStop(stop.id, engine.isDrawn(stop.id));
