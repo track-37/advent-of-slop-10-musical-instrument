@@ -168,6 +168,14 @@ const css = `
     font: 700 16px Georgia, serif; color: #e2ab2f; background: rgba(11, 9, 6, .85);
     border: 1.5px solid #8f6a1f; border-radius: 50%; }
   .helpbtn:hover { filter: brightness(1.2); }
+  // The memory sheet: a paper placard pinned at the top of the page, always there.
+  .placard { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 4;
+    max-width: min(1100px, 96vw); padding: 6px 10px 8px; background: #f2e8d5; color: #241708;
+    border: 1px solid #8f6a1f; border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, .55); }
+  .placard .head { display: flex; align-items: baseline; gap: 10px; padding: 0 2px 4px; }
+  .placard .head .t { font: italic 700 15px Georgia, serif; }
+  .placard .head .s { font: 400 11px system-ui, sans-serif; color: #6b5b40; }
+  .placard svg { display: block; width: 100%; height: auto; }
 `;
 
 interface GeomEntry {

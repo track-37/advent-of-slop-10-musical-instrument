@@ -26,6 +26,9 @@ Play it: <https://track-37.github.io/advent-of-slop-10-musical-instrument/>
   way the old pump organs set theirs, does the blower's work: the left one lets the wind
   out, the right one feeds it in. They rock under the press like a real treadle; a tap
   steps a notch, holding keeps it stepping.
+- A paper placard pinned at the top of the page keeps Jingle Bells on treble staves — the
+  verse and both chorus endings — with the keyboard letter under every notehead, for
+  typing the tune from memory. Static: paper, ink and no motion.
 - The mouse and touch play anywhere: press any key, click any knob, plate or the APPLAUSE
   button, whatever mode is showing.
 - Any window works: the console's bounding box is the viewBox, so on a landscape page the
