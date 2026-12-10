@@ -13,6 +13,7 @@
 
 import { DIV_NAMES, STOPS } from './stops';
 import type { Division, Stop } from './stops';
+import { buildSheetMusic } from './sheet';
 
 export type Board = 'pedal' | 'm1' | 'm2' | 'm3';
 
@@ -168,14 +169,6 @@ const css = `
     font: 700 16px Georgia, serif; color: #e2ab2f; background: rgba(11, 9, 6, .85);
     border: 1.5px solid #8f6a1f; border-radius: 50%; }
   .helpbtn:hover { filter: brightness(1.2); }
-  // The memory sheet: a paper placard pinned at the top of the page, always there.
-  .placard { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 4;
-    max-width: min(1100px, 96vw); padding: 6px 10px 8px; background: #f2e8d5; color: #241708;
-    border: 1px solid #8f6a1f; border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, .55); }
-  .placard .head { display: flex; align-items: baseline; gap: 10px; padding: 0 2px 4px; }
-  .placard .head .t { font: italic 700 15px Georgia, serif; }
-  .placard .head .s { font: 400 11px system-ui, sans-serif; color: #6b5b40; }
-  .placard svg { display: block; width: 100%; height: auto; }
 `;
 
 interface GeomEntry {
@@ -635,6 +628,13 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     el('stop', { offset: '100%', 'stop-color': 'rgba(255,140,50,0)' }),
   );
   defs.append(bulbGlow);
+  const lampGlow = el('radialGradient', { id: 'lampGlow', cx: 0.5, cy: 0.5, r: 0.5 });
+  lampGlow.append(
+    el('stop', { offset: '0%', 'stop-color': 'rgba(255,196,120,0.55)' }),
+    el('stop', { offset: '55%', 'stop-color': 'rgba(255,176,90,0.22)' }),
+    el('stop', { offset: '100%', 'stop-color': 'rgba(255,160,70,0)' }),
+  );
+  defs.append(lampGlow);
   svg.append(defs);
 
   // Everything the player sees lives in `world`; its bounding box becomes the viewBox, so the
@@ -877,8 +877,59 @@ export function buildOrgan(root: HTMLElement, handlers: OrganHandlers): OrganUI 
     el('text', { x: cA[0], y: cA[1] - 34, 'text-anchor': 'middle', 'font-size': 6, fill: '#c9b98f', 'font-family': 'Georgia, serif', 'letter-spacing': 1 }, 'TREM.'),
   );
 
+  // The music desk: a little shelf above the top manual, the chorus sheet lying on it the
+  // way an organist's music lies — white paper, black notes, tilted back to read — with a
+  // brass lamp at the end of the shelf leaning over to light the page.
+  const music = buildSheetMusic();
+  const desk = el('g', {});
+  for (const px of [-13, 13]) {
+    desk.append(el('polygon', {
+      points: pts(proj(px - 0.7, 10.5, -9), proj(px + 0.7, 10.5, -9), proj(px + 0.7, 17.6, -9), proj(px - 0.7, 17.6, -9)),
+      fill: '#4a2f14', filter: 'url(#woodDark)', stroke: '#241708', 'stroke-width': 0.3,
+    }));
+  }
+  desk.append(
+    el('polygon', {
+      points: pts(proj(-15, 17.6, -8.4), proj(15, 17.6, -8.4), proj(15, 17.6, -10.4), proj(-15, 17.6, -10.4)),
+      fill: '#5a3a18', filter: 'url(#woodOak)', stroke: '#241708', 'stroke-width': 0.3,
+    }),
+    el('polygon', {
+      points: pts(proj(-15, 17.6, -8.4), proj(15, 17.6, -8.4), proj(15, 16.9, -8.4), proj(-15, 16.9, -8.4)),
+      fill: '#4a2f14', filter: 'url(#woodOak)', stroke: '#241708', 'stroke-width': 0.3,
+    }),
+    el('title', {}, 'The music desk — Jingle Bells, chorus, with the letter under each note'),
+  );
+  // The paper, tilted back on the shelf as a music desk tilts; the music is placed on its
+  // plane by one affine matrix from the page's own local units to the projected corners.
+  desk.append(el('polygon', {
+    points: pts(proj(-13, 17.7, -8.5), proj(13, 17.7, -8.5), proj(13, 22.0, -10.1), proj(-13, 22.0, -10.1)),
+    fill: '#f6f1e2', stroke: 'rgba(0,0,0,.25)', 'stroke-width': 0.2,
+  }));
+  const cmPerUnitX = 26 / music.width;
+  desk.append(el('g', {
+    transform: panelMatrix([-13, 22.0, -10.1], [cmPerUnitX, 0, 0], [0, 17.7 - 22.0, -8.5 + 10.1]),
+  }, music.g));
+  // The lamp: a brass post and arm at the shelf's right end, a shade leaning over the
+  // page, and a warm glow lying on the paper.
+  const lampX = 17.5;
+  const lb = proj(lampX, 17.7, -9.2);
+  const lt = proj(lampX, 21.6, -9.4);
+  const la = proj(lampX - 3.2, 21.9, -9.5);
+  desk.append(
+    el('ellipse', { cx: lb[0], cy: lb[1], rx: 2.4, ry: 1.0, fill: '#6e4f14', stroke: '#241708', 'stroke-width': 0.2 }),
+    el('line', { x1: lb[0], y1: lb[1], x2: lt[0], y2: lt[1], stroke: '#8f6a1f', 'stroke-width': 1.2, 'stroke-linecap': 'round' }),
+    el('line', { x1: lt[0], y1: lt[1], x2: la[0], y2: la[1], stroke: '#8f6a1f', 'stroke-width': 1.2, 'stroke-linecap': 'round' }),
+    el('polygon', {
+      points: pts(la, proj(lampX - 5.0, 20.7, -9.4), proj(lampX - 2.2, 20.3, -9.6)),
+      fill: 'url(#brass)', stroke: '#6e4f14', 'stroke-width': 0.2,
+    }),
+  );
+  const gc = proj(0, 19.8, -9.3);
+  desk.append(el('ellipse', { cx: gc[0], cy: gc[1], rx: 95, ry: 42, fill: 'url(#lampGlow)', opacity: 0.5, 'pointer-events': 'none' }));
+  world.append(desk);
+
   // The garland goes on last of the world's own parts, so its drapes hang in front of the
-  // pipes and the case back, the way a garland slung over a console would.
+  // pipes, the case back and the music desk, the way a garland slung over a console would.
   world.append(buildGarland());
 
   svg.addEventListener('contextmenu', (e) => e.preventDefault());

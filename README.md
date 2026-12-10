@@ -26,10 +26,10 @@ Play it: <https://track-37.github.io/advent-of-slop-10-musical-instrument/>
   way the old pump organs set theirs, does the blower's work: the left one lets the wind
   out, the right one feeds it in. They rock under the press like a real treadle; a tap
   steps a notch, holding keeps it stepping.
-- A paper placard pinned at the top of the page keeps the chorus of Jingle Bells on a
-  treble staff — written once with a repeat and its two endings — with the keyboard
-  letter under every notehead, for typing the tune from memory. Static: paper, ink and
-  no motion.
+- A music desk stands above the top manual: a little shelf with the chorus of Jingle
+  Bells lying on it — white paper, black notes, a repeat and two endings, the keyboard
+  letter under every notehead — and a brass lamp at the shelf's end leaning over the
+  page, as if the organist were reading it. Static: paper, ink and no motion.
 - The mouse and touch play anywhere: press any key, click any knob, plate or the APPLAUSE
   button, whatever mode is showing.
 - Any window works: the console's bounding box is the viewBox, so on a landscape page the

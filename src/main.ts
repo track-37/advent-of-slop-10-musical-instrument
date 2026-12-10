@@ -6,7 +6,6 @@ import { OrganEngine } from './audio';
 import { buildOrgan } from './ui';
 import type { Board } from './ui';
 import { STOPS } from './stops';
-import { buildSheetCard } from './sheet';
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 const WIND_STEP = 0.05;
@@ -69,9 +68,6 @@ const ui = buildOrgan(app, {
   helpBtn.setAttribute('aria-label', 'How to play');
   helpBtn.hidden = true;
   app.append(helpBtn);
-
-  // The sheet of music is permanent: a paper placard pinned at the top of the page.
-  app.append(buildSheetCard());
 
   const showIntro = (): void => {
     intro.hidden = false;

@@ -1,9 +1,9 @@
-// A static memory sheet for the organ: the chorus of Jingle Bells on one treble staff,
-// with the keyboard letter printed under every notehead so the tune can be played by
-// typing. The chorus is written once with a repeat and its two endings — hey! on G the
-// first time, the way down to C the second — which is all the space it needs. Paper,
-// ink and no motion: nothing here animates, makes a sound or answers a click. The
-// letters follow the console's chromatic keyboard, A = C4 upwards.
+// The chorus of Jingle Bells as a piece of music: one treble staff, written once with a
+// repeat and its two endings, the keyboard letter printed under every notehead. Drawn in
+// its own local units (paper points, not the scene's centimetres) so the console can place
+// it on the music desk's paper with a single affine matrix. No motion, no sound, no
+// interaction — paper and ink. The letters follow the console's chromatic keyboard,
+// A = C4 upwards.
 
 const C4 = 60;
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
@@ -48,7 +48,7 @@ const NOTE_RY = 3.3;
 
 const NS = 'http://www.w3.org/2000/svg';
 const INK = '#241708';
-const PAPER = '#f2e8d5';
+const PAPER = '#f6f1e2';
 
 // Diatonic step above C4 (0,1,2,… for C,D,E,…); the bottom staff line is E4, step 2.
 const STEP = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 6, 6];
@@ -73,27 +73,13 @@ const CLEF =
   'M 10 17 C 5 17 4 25 9 27 C 14 29 16 23 12 20 C 9 18 6 20 6 23 ' +
   'M 12 -7 C 14 -5 14 -2 12 0';
 
-export function buildSheetCard(): HTMLDivElement {
-  const card = document.createElement('div');
-  card.className = 'placard';
-  const head = document.createElement('div');
-  head.className = 'head';
-  const title = document.createElement('span');
-  title.className = 't';
-  title.textContent = 'Jingle Bells — chorus';
-  const sub = document.createElement('span');
-  sub.className = 's';
-  sub.textContent = 'the letter under each note is the key to type';
-  head.append(title, sub);
-  card.append(head);
-
+/** The chorus music as one group in local units, 0..width by 0..height. */
+export function buildSheetMusic(): { g: SVGGElement; width: number; height: number } {
   const beatsOf = (notes: Note[]): number => notes.reduce((n, x) => n + x.beats, 0);
   const width = LEFT + CLEF_W + SIG_W + (beatsOf(CHORUS) + beatsOf(ENDING_1) + beatsOf(ENDING_2)) * SLOT + 16;
   const height = 16 + 4 * LINE + 34;
   const top = 16; // y of the top staff line; the headroom above carries the ending brackets
   const base = top + 4 * LINE; // y of the bottom staff line (E4)
-  const svg = el('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': 'The chorus of Jingle Bells on a treble staff, with the keyboard letter under every note' });
-
   const g = el('g', {});
   for (let l = 0; l < 5; l += 1) {
     g.append(el('line', { x1: LEFT, y1: top + l * LINE, x2: width - 6, y2: top + l * LINE, stroke: INK, 'stroke-width': 0.7, opacity: 0.75 }));
@@ -162,7 +148,5 @@ export function buildSheetCard(): HTMLDivElement {
   g.append(el('line', { x1: end2.end + 3, y1: top, x2: end2.end + 3, y2: base, stroke: INK, 'stroke-width': 0.9, opacity: 0.8 }));
   g.append(el('line', { x1: end2.end + 6, y1: top, x2: end2.end + 6, y2: base, stroke: INK, 'stroke-width': 2.4 }));
 
-  svg.append(g);
-  card.append(svg);
-  return card;
+  return { g, width, height };
 }
