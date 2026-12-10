@@ -181,6 +181,20 @@ export const STOPS: Stop[] = [
     gain: 0.18, attack: 0.008, release: 0.1,
     harmonics: [0, 0.45, 0.28, 0.18, 0.12],
   },
+  // The pedal division's audibility ranks, added after the letter map was fixed at 26:
+  // mode 4's letters cover the stops above, so these two answer to the mouse. Real pedal
+  // divisions carry them for exactly this reason — a 16′ rank alone is a sub-bass flourish,
+  // not something a small speaker (or a small hall) can hear.
+  {
+    id: 'bassprincipal', name: 'Principal 8′', short: 'PRINCIPAL 8', kind: 'flue', division: 'pedal', shift: 0,
+    gain: 0.55, attack: 0.014, release: 0.13, chiff: true,
+    harmonics: [0, 1, 0.5, 0.28, 0.16, 0.1, 0.06, 0.035, 0.02],
+  },
+  {
+    id: 'bassoctave', name: 'Octave 4′', short: 'OCTAVE 4', kind: 'flue', division: 'pedal', shift: 12,
+    gain: 0.4, attack: 0.01, release: 0.12, chiff: true,
+    harmonics: [0, 1, 0.42, 0.22, 0.12, 0.06, 0.03],
+  },
 ];
 
 // The registration the organ arrives in: a warm chorus per division, as a player would
@@ -189,5 +203,5 @@ export const DEFAULT_REG: Record<Division, string[]> = {
   great: ['principal', 'octave'],
   swell: ['gedackt', 'voxceleste'],
   choir: ['spitzfloete', 'voxhumana'],
-  pedal: ['bourdon'],
+  pedal: ['bourdon', 'bassprincipal', 'bassoctave'],
 };

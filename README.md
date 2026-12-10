@@ -36,13 +36,15 @@ Twenty-six of them, a letter each, across the two jambs: Bourdon 16′, Principa
 Gedackt 8′, Salicional 8′, Rohrflöte 8′, Octave 4′, Spitzflöte 4′, Quinte 5⅓′, Nazard 2⅔′,
 Super Octave 2′, Cornet V, Tierce 1⅗′, Larigot 1⅓′, Sifflöte 1′, Mixtur IV, Scharff IV,
 Trumpet 8′, Clarion 4′, Posaune 16′, Vox Humana 8′, Vox Celeste 8′, Unda Maris 8′,
-Tremulant, Campane, Subprincipal 16′ and Zimbel III. Under each knob a little tin nameplate
-with its name cut into it and lit on one edge so it reads as engraved; the reeds are cut in
-red, as builders colour them. The columns are grouped by division — Great and Swell on the
-left jamb, Choir and Pedal on the right — and the Tremulant stands outside the divisions,
-pulsing the whole wind. The organ arrives with Principal and Octave drawn in the Great,
-Gedackt and Vox Celeste in the Swell, Spitzflöte and Vox Humana in the Choir, and the
-Bourdon in the Pedal.
+Tremulant, Campane, Subprincipal 16′ and Zimbel III — plus Principal 8′ and Octave 4′ in
+the Pedal column, the ranks that make the pedals audible; mode 4's letters cover the
+original twenty-six, so those two answer to the mouse. Under each knob a little tin
+nameplate with its name cut into it and lit on one edge so it reads as engraved; the reeds
+are cut in red, as builders colour them. The columns are grouped by division — Great and
+Swell on the left jamb, Choir and Pedal on the right — and the Tremulant stands outside
+the divisions, pulsing the whole wind. The organ arrives with Principal and Octave drawn in
+the Great, Gedackt and Vox Celeste in the Swell, Spitzflöte and Vox Humana in the Choir,
+and Bourdon, Principal and Octave in the Pedal.
 
 ## How the sound is made
 
