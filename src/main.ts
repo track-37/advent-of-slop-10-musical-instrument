@@ -1,4 +1,178 @@
-// The page starts here. This line only shows that it is published.
+// The page starts here: the organ is built, the keyboard is wired to it, and the bellows
+// never stops breathing. Controls — 0 pedals, 1–3 manuals, 4 stops; a–z play; Space is
+// the cymbal; ↑/↓ move the blower. The mouse may play and pull stops anywhere.
+
+import { OrganEngine } from './audio';
+import { buildOrgan } from './ui';
+import type { Board } from './ui';
+import { STOPS } from './stops';
+
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+const WIND_STEP = 0.05;
+
 const app = document.querySelector<HTMLElement>('#app');
 if (app === null) throw new Error('Missing #app in index.html');
-app.textContent = 'Nothing here yet.';
+
+const engine = new OrganEngine();
+
+let mode = 1;
+let wind = 0.75;
+// How many hands hold each note, keyboard and mouse together: a note sounds once and
+// falls only when the last hand leaves it.
+const held = new Map<string, number>();
+// Keyboard holds remember which board they came from, so changing mode mid-press cannot
+// strand a note.
+const kbHeld = new Map<string, { board: Board; midi: number }>();
+
+const ui = buildOrgan(app, {
+  onNoteDown: (board, midi) => play(board, midi),
+  onNoteUp: (board, midi) => stopNote(board, midi),
+  onStopToggle: (id) => toggleStop(id),
+  onMode: (m) => setMode(m),
+  onCymbal: () => hitCymbal(),
+});
+
+const hint = document.createElement('div');
+hint.id = 'hint';
+hint.textContent = 'Press any key — the bellows are waiting.';
+
+const help = document.createElement('div');
+help.className = 'help';
+help.innerHTML =
+  '<b>0</b> pedals · <b>1</b>–<b>3</b> manuals · <b>4</b> stops &nbsp;—&nbsp; <b>A–Z</b> play the ' +
+  'selected keyboard · <b>Space</b> cymbel · <b>↑</b>/<b>↓</b> blower &nbsp;—&nbsp; the mouse plays ' +
+  'and pulls stops too.';
+
+app.append(help, hint);
+
+function wake(): void {
+  engine.ensure();
+  hint.hidden = true;
+}
+
+function setMode(m: number): void {
+  mode = m;
+  ui.setMode(m);
+}
+
+function setWind(w: number): void {
+  wind = Math.min(1, Math.max(0, w));
+  engine.setWind(wind);
+  ui.setWind(wind);
+}
+
+function play(board: Board, midi: number): void {
+  wake();
+  const k = `${board}:${midi}`;
+  const n = (held.get(k) ?? 0) + 1;
+  held.set(k, n);
+  if (n === 1) {
+    engine.noteOn(board, midi);
+    ui.pressKey(board, midi, true);
+    updatePcs();
+  }
+}
+
+function stopNote(board: Board, midi: number): void {
+  const k = `${board}:${midi}`;
+  const n = held.get(k);
+  if (n === undefined) return;
+  if (n > 1) {
+    held.set(k, n - 1);
+    return;
+  }
+  held.delete(k);
+  engine.noteOff(board, midi);
+  ui.pressKey(board, midi, false);
+  updatePcs();
+}
+
+// The pipes of a sounding pitch class shimmer while any note of that class is held.
+function updatePcs(): void {
+  const pcs = new Set<number>();
+  for (const k of held.keys()) pcs.add(Number(k.split(':')[1]) % 12);
+  ui.setSoundingPcs(pcs);
+}
+
+function toggleStop(id: string): void {
+  wake();
+  ui.setStop(id, engine.toggleStop(id));
+}
+
+function hitCymbal(): void {
+  wake();
+  engine.cymbal();
+  ui.pulseCymbal();
+}
+
+function boardForMode(m: number): Board {
+  return m === 0 ? 'pedal' : m === 1 ? 'm1' : m === 2 ? 'm2' : 'm3';
+}
+
+window.addEventListener('keydown', (e: KeyboardEvent) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  wake();
+  if (e.key >= '0' && e.key <= '4') {
+    setMode(Number(e.key));
+    return;
+  }
+  if (e.key === ' ') {
+    e.preventDefault();
+    if (!e.repeat) hitCymbal();
+    return;
+  }
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    setWind(wind + WIND_STEP);
+    return;
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    setWind(wind - WIND_STEP);
+    return;
+  }
+  const i = LETTERS.indexOf(e.key.toLowerCase());
+  if (i < 0) return;
+  if (mode === 4) {
+    if (e.repeat) return;
+    const stop = STOPS[i];
+    if (stop !== undefined) toggleStop(stop.id);
+    return;
+  }
+  if (e.repeat) return;
+  const board = boardForMode(mode);
+  const midi = (mode === 0 ? 36 : 60) + i;
+  kbHeld.set(e.key.toLowerCase(), { board, midi });
+  play(board, midi);
+});
+
+window.addEventListener('keyup', (e: KeyboardEvent) => {
+  const hold = kbHeld.get(e.key.toLowerCase());
+  if (hold === undefined) return;
+  kbHeld.delete(e.key.toLowerCase());
+  stopNote(hold.board, hold.midi);
+});
+
+window.addEventListener('blur', () => {
+  for (const hold of kbHeld.values()) stopNote(hold.board, hold.midi);
+  kbHeld.clear();
+});
+
+// The bellows breathe on their own: slower and shallower as the wind comes up, harder and
+// deeper when the blower is lazy.
+let last = performance.now();
+let phase = 0;
+function frame(now: number): void {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  phase += dt * (1.1 + 0.8 * (1 - wind));
+  const pump = (0.5 + 0.5 * Math.sin(phase * Math.PI * 2)) * (5 + 9 * (1 - wind));
+  ui.setBellows(pump);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Arrive with the chorus registration drawn and the blower at three quarters.
+setMode(1);
+setWind(0.75);
+for (const stop of STOPS) ui.setStop(stop.id, engine.isDrawn(stop.id));
